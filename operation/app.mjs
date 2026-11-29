@@ -3,7 +3,10 @@ import {operationCatalogue} from '../server/catalogue.mjs?v=20261129.3';
 import {isBricoDemo,versionLabel,versionOptions} from '../server/brico.mjs?v=20261129.3';
 import {shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261129.3';
 import {monitor} from './monitor.mjs?v=20261129.3';
-import {editorController} from './editor.mjs?v=20261129.3';
+import {editorController} from './editor.mjs?v=20261129.5';
+import {productionLabels,productionRoute} from './production-steps.mjs?v=20261129.5';
+import {countPdfPages} from './proof-file.mjs?v=20261129.5';
+import {nextRound,pdfLimit} from '../server/edition.mjs?v=20261129.5';
 import {axes, matches, targetPlan, participantsOf, projectCatalog} from '../server/targeting.mjs';
 import {
   blank,
@@ -13,7 +16,7 @@ import {
   impactedVersions,
   commonPlan,
   localVariantPrices
-} from '../server/model.mjs?v=20261129.3';
+} from '../server/model.mjs?v=20261129.5';
 import {
   esc,
   info,
@@ -32,7 +35,7 @@ import {
   checks,
   filterStores,
   euros
-} from './views.mjs?v=20261129.3';
+} from './views.mjs?v=20261129.5';
 import {
   setupChat
 } from './chat.mjs?v=20261129.3';
@@ -298,7 +301,7 @@ function render() {
   $('#main').classList.toggle('ed-main',!!atelier);
   if(atelier){
     if(ctx.role==='relecteur'){$('#bar').innerHTML='';$('#open-ai').hidden=true;$('#ai').hidden=true;}
-    document.title=(atelier.mode==='fer'?'Chemin de fer':atelier.mode==='apercu'?'Aperçu E-catalogue':'BAT collaboratif')+' · '+atelier.x.name+' · BigOne Studio';
+    document.title=productionLabels[atelier.mode]+' · '+atelier.x.name+' · BigOne Studio';
     $('#main').innerHTML=editor.html(atelier);editor.mounted(atelier);StudioNavigation.filters($('#main'));
     if(productDialog.open)productDialog.close();
     if(ctx.role!=='relecteur')chat.render();
@@ -585,11 +588,34 @@ init();
   }
   if (a === 'decision') {
     const [sid, step] = id.split('|');
-    return modal(step, field('note', 'Commentaire de révision', '', 'text', step === 'En corrections' ? 'required' : ''), d => save('support', {
-      id: sid,
-      step,
-      note: d.get('note')
-    }), 'Confirmer la décision')
+    const title={'Validé':'Valider le PDF final','En corrections':'Demander une nouvelle version'}[step]||step;
+    return modal(title, field('note', 'Commentaire de révision', '', 'text', step === 'En corrections' ? 'required' : ''), async d=>{
+      await save('support',{id:sid,step,note:d.get('note')});
+      const x=ctx.state.supports.find(v=>v.id===sid);
+      if(step==='Nouvelle révision' && current().q.has('atelier')) location.hash=productionRoute(x,'suivi',1);
+    }, 'Confirmer la décision')
+  }
+  if(a==='proof-upload'){
+    const x=s.supports.find(v=>v.id===id),round=nextRound(x);
+    return modal('Déposer le PDF du BAT '+round,
+      '<p>Le PDF sera ouvert à la relecture. Taille maximale de 12 Mo et 200 pages.</p>'+field('bat','PDF mis en page','','file','accept="application/pdf,.pdf" required'),
+      async d=>{
+        const pdf=d.get('bat');
+        if(!pdf?.size || pdf.size>pdfLimit) throw Error('Choisissez un PDF de 12 Mo maximum.');
+        let pages;
+        try{pages=await countPdfPages(pdf);}catch{throw Error('Ce PDF est illisible ou protégé. Déposez un PDF accessible.');}
+        if(pages<1||pages>200) throw Error('Le PDF doit contenir entre 1 et 200 pages.');
+        const content=await new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(reader.result.split(',')[1]);
+          reader.onerror=()=>reject(Error('Impossible de lire le fichier.'));
+          reader.readAsDataURL(pdf);
+        });
+        ctx=await api('/proof-upload',{id,revision:ctx.revision,name:pdf.name,content,pages});
+        const destination=productionRoute(x,'bat',1);
+        if(location.hash===destination) render(); else location.hash=destination;
+        notify('BAT '+round+' ouvert à la relecture.');
+      },'Déposer et ouvrir la relecture');
   }
   if (a === 'upload') return modal('Déposer un BAT',
     '<p>La pièce est conservée avec la révision. PDF, JPEG ou PNG, jusqu’à 1 Mo.</p><input name="bat" type="file" accept="application/pdf,image/png,image/jpeg" required>',

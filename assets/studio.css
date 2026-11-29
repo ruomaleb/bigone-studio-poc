@@ -501,7 +501,7 @@ body:has(#product-dialog[open]){overflow:hidden}
 .ref-grid:has(.ref-card:nth-child(6)){grid-template-columns:repeat(auto-fill,minmax(142px,1fr))}
 @media(min-width:651px){.ref-grid:not(:has(.ref-card:nth-child(3))){grid-template-columns:repeat(2,minmax(155px,245px))}}
 
-/* Chemin de fer et relecture du BAT */
+/* Production des supports */
 
 .ed-work{--ed-line:#dfe1eb;--ed-muted:#626571;--ed-blue:#033fe2;color:#111721;background:white;border:1px solid var(--ed-line);border-radius:10px;overflow:hidden}
 .ed-work *, .ed-work *:before{box-sizing:border-box}
@@ -543,6 +543,23 @@ body:has(#product-dialog[open]){overflow:hidden}
 .ed-note-count{grid-column:1/-1;font-size:10px;color:#84480b}
 .ed-zoom{display:flex;gap:1px;margin-left:auto;align-items:center}.ed-zoom .ed-btn{padding:3px 6px;font-size:12px;min-height:28px}
 .ed-board{justify-content:safe center;align-items:safe center}.ed-paper{max-width:none;width:min(calc(96cqw * var(--ed-zoom,1)),calc(68cqh * var(--ed-zoom,1)))}
+.ed-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 14px;background:#f9f9fc;border-bottom:1px solid var(--ed-line)}
+.ed-flow a{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;border:1px solid transparent;border-radius:7px;color:inherit;text-decoration:none}
+.ed-flow a[aria-current]{background:#f4efff;border-color:#d8c7f7;color:#5129a8}.ed-flow a:hover{border-color:#b59ae8}
+.ed-flow strong,.ed-flow small{display:block}.ed-flow strong{font-size:13px}.ed-flow small{font-size:11px;color:var(--ed-muted);line-height:1.35;margin-top:3px}
+.ed-step-number{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:#ececf4;color:#4d4761;font-size:12px;font-weight:700}
+.ed-flow a[aria-current] .ed-step-number{background:#7040d4;color:white}
+.ed-step-panel{padding:clamp(14px,3cqi,28px)}.ed-step-copy p,.ed-step-callout p,.ed-brief p{margin:5px 0 0;color:var(--ed-muted)}
+.ed-step-copy{margin-bottom:15px}.ed-step-copy h2{font-size:21px;margin-bottom:6px}
+.ed-step-callout{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;background:#f5f4fb;border:1px solid var(--ed-line);border-radius:8px;padding:14px}
+.ed-step-callout .actions{margin:0}.ed-brief{margin-top:18px}.ed-brief-pages{display:grid;gap:10px;margin-top:14px}
+.ed-brief-pages section{border:1px solid var(--ed-line);border-radius:7px;padding:12px 14px}.ed-brief-pages :is(h3,ul){margin:0}.ed-brief-pages ul{padding-left:18px}.ed-brief-pages li{margin:8px 0;font-size:13px}.ed-brief-pages small{display:block;color:var(--ed-muted)}
+.ed-tools [data-ed]:not([data-ed=brief]){background:white;color:#111721;border-color:#c6cbda}.ed-step-callout [data-ed=brief]{background:#111721;color:white}
+.ed-file-mini img{display:block;width:100%;height:100%;object-fit:contain}.ed-stagebar>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-work:has(.ed-flow) .ed-desk{height:clamp(560px,calc(100dvh - 275px),980px)}
+.ed-review-message{padding:10px 16px;border-bottom:1px solid var(--ed-line);background:#fff5e8;color:#744212;font-size:13px}
+@media(max-width:950px){.ed-flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.ed-flow{padding:7px;gap:3px}.ed-flow a{padding:7px}.ed-flow small{font-size:10px}.ed-work:has(.ed-flow) .ed-desk{height:auto}}
 
 /* Dossier de production : engagements, épreuves digitales et suivi de remise. */
 .kit-intro,.kit-tabs,.kit-proofs{display:flex;align-items:center;gap:16px;flex-wrap:wrap}

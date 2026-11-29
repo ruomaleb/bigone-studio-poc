@@ -53,6 +53,53 @@ function freeze(s,x) {
   if (!x.proofs.some(v=>v.revision===current.revision)) x.proofs.push(structuredClone(current));
 }
 export function preserveProof(s,x) { freeze(s,x); }
+export const pdfProofs = x => (x.proofs||[]).filter(p=>p.round && p.attachment?.mime==='application/pdf');
+export const nextRound = x => (pdfProofs(x).at(-1)?.round || 0)+1;
+export const pdfLimit = 12 * 1024 * 1024;
+
+function briefContent(s,x) {
+  const plan=compose(s,x);
+  const {id,title,network,start,end}=s.op;
+  const productById=new Map(s.products.map(p=>[p.id,p]));
+  return {
+    operation:{id,title,network,start,end},support:x.name,format:x.format,scope:x.scope||'Toutes',note:x.note||'',
+    pages:plan.pages,source:sourceCatalogue(s,x)?.pdf||'',blocks:plan.blocks.map(b=>{
+      const p=b.kind==='product' && productById.get(b.id);
+      return p?{...b,ref:p.ref||p.id,brand:p.brand||'',pack:p.pack||'',note:p.note||''}:b;
+    })
+  };
+}
+export function briefOutdated(s,x) {
+  return !!x.layoutBrief && JSON.stringify(x.layoutBrief.content)!==JSON.stringify(briefContent(s,x));
+}
+export function submitBrief(s,x) {
+  check(!['Validé','Remis'].includes(x.state),'Rouvrez la production avant de modifier le brief.');
+  const content=briefContent(s,x);
+  check(content.blocks.length,'Placez un contenu avant de transmettre le brief.');
+  if(x.layoutBrief && !briefOutdated(s,x)) return false;
+  x.layoutBrief={version:(x.layoutBrief?.version||0)+1,at:stamp(),content};
+  x.layoutDirty=false;
+  if(pdfProofs(x).some(p=>p.revision===x.revision)) x.review=true;
+  return true;
+}
+export function publishPdf(s,x,attachment,pages) {
+  check(x.layoutBrief && !briefOutdated(s,x),'Transmettez le brief à jour avant le dépôt du PDF.');
+  const round=nextRound(x);
+  const prior=pdfProofs(x).at(-1);
+  check((round===1 && !['Validé','Remis'].includes(x.state)) || ['En corrections','En préparation'].includes(x.state),
+    'Demandez une nouvelle version avant de déposer un autre PDF.',409);
+  check(Number.isInteger(pages) && bounded(pages,1,200),'Le PDF doit contenir entre 1 et 200 pages.');
+  freeze(s,x);
+  if(prior?.revision===x.revision || x.state!=='En préparation' || proof(s,x).mode!=='composition' || (x.comments||[]).some(c=>c.revision===x.revision)) x.revision++;
+  x.attachment=attachment;
+  x.file='';
+  x.proofs=x.proofs.filter(p=>p.revision!==x.revision);
+  x.proofs.push({revision:x.revision,round,pages,mode:'file',attachment,blocks:[],sent:stamp(),briefVersion:x.layoutBrief.version});
+  x.state='En revue';
+  x.review=false;
+  x.layoutDirty=false;
+  return round;
+}
 export function editLayout(s,x,p) {
   check(!['Validé','Remis'].includes(x.state),'Ouvrez une nouvelle révision avant de modifier cette mise en page.');
   freeze(s,x);
@@ -104,25 +151,11 @@ export function editLayout(s,x,p) {
   x.layoutDirty=true;
   if(x.state==='En revue') x.review=true;
 }
-export function submitLayout(s,x) {
-  check(!['Validé','Remis'].includes(x.state),'Ouvrez une nouvelle révision avant la transmission.');
-  const next=compose(s,x);
-  check(next.blocks.length||next.covers,'Placez un contenu avant de transmettre le BAT.');
-  freeze(s,x);
-  // Once seen or annotated, a proof cannot acquire different geometry or prices.
-  const current=proof(s,x);
-  if(x.state==='En revue' && !x.review && !x.layoutDirty && current.mode==='composition' && JSON.stringify(current.blocks)===JSON.stringify(next.blocks)) return false;
-  const old=x.revision;
-  if (x.state!=='En préparation' || (x.comments||[]).some(c=>c.revision===old) || current.mode==='catalogue' || x.proofs.some(v=>v.revision===old && v.sent)) x.revision++;
-  x.proofs=x.proofs.filter(v=>v.revision!==x.revision);
-  x.proofs.push({...next,revision:x.revision,sent:stamp()});
-  x.state='En revue'; x.review=false; x.layoutDirty=false;
-  return true;
-}
 export function annotate(s,x,p,actor) {
   check(p.revision===x.revision,'Cette révision est archivée. Rouvrez le BAT actuel.',409);
   check(!['Validé','Remis'].includes(x.state),'Le BAT est clos. Ouvrez une nouvelle révision.');
-  const version=proof(s,x);
+  const version=pdfProofs(x).find(v=>v.revision===p.revision);
+  check(version,'Déposez le PDF mis en page avant d’ouvrir les commentaires.',409);
   check(Number.isInteger(p.page)&&bounded(p.page,1,version.pages),'Page inconnue.');
   freeze(s,x);
   const list=x.comments||=[];
@@ -150,8 +183,9 @@ export function annotate(s,x,p,actor) {
 }
 // A review invitation only exposes renderable proofs and threads for its one support.
 export function reviewerState(s,x) {
+  const proofs=pdfProofs(x), revisions=new Set(proofs.map(p=>p.revision));
   return {op:{id:s.op.id,title:s.op.title,closed:!!s.op.closed},supports:[{
-    id:x.id,name:x.name,state:x.state,revision:x.revision,pages:x.pages,comments:x.comments||[],
-    proofs:[...(x.proofs||[]).filter(p=>p.revision!==x.revision),proof(s,x)]
+    id:x.id,name:x.name,state:x.state,revision:x.revision,pages:x.pages,review:x.review,
+    comments:(x.comments||[]).filter(c=>revisions.has(c.revision)),proofs
   }]};
 }

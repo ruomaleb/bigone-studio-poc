@@ -3,6 +3,7 @@
 Prototype Nanotera : Pilotage, Préparation, Production et Administration.
 
 - Application : https://ruomaleb.github.io/bigone-studio-poc/
+- Version **2026-11-29.5**. Production des supports en quatre étapes : composition, brief infographie téléchargeable, relecture des PDF déposés, validation à partir du BAT 3. Les PDF et les commentaires restent consultables par version.
 - Version **2026-11-29.4**. Les dossiers Brico-déco et le modèle de tournage incluent seize supports en préparation, avec leurs formats, les références du PIM et leurs consignes.
 - Version **2026-11-29.3**. Les dossiers partagent les écrans Informations, Participants, Produits, Supports et Mes flux. Le catalogue source, les éditions et les options de production alimentent les mêmes composants. Les vues historiques restent disponibles par leurs liens dédiés.
 - Version **2026-11-29.2**. Les entrées Produits et Production des dossiers issus du modèle Brico-déco pointent vers le dossier de travail. Les éditions E-catalogue affichent les noms des versions. Les engagements du scénario proposent les kits A, B, C et les packs CRM.

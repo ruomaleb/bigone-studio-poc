@@ -7,7 +7,7 @@
 <title>BigOne Studio</title>
 <link rel="preload" as="font" type="font/otf" href="assets/fonts/gilmer-400.otf" crossorigin>
 <link rel="preload" as="font" type="font/otf" href="assets/fonts/diagramm-700.otf" crossorigin>
-<link rel="stylesheet" href="assets/studio.css?v=2026-11-29.3">
+<link rel="stylesheet" href="assets/studio.css?v=2026-11-29.5">
 <link rel="stylesheet" href="assets/product-sheet.css?v=9">
 </head>
 <body>
@@ -50,18 +50,18 @@
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PUBLIC=true;
-const VERSION='2026-11-29.3';
+const VERSION='2026-11-29.5';
 const STATUTS=[['amonter','À monter'],['maquette','BAT en préparation'],['bat','BAT prêt à relire'],['corrections','Corrections'],['valide','Approuvé'],['livre','Remis']];
 const CHECKS=[['donnees','Prix et libellés conformes aux données'],['mentions','Mentions légales présentes'],['logos','Logos et signature'],['charte','Charte graphique respectée'],['fiche','Conforme à la fiche technique'],['comparaison','PDF de comparaison relu'],['natifs','Fichiers natifs déposés']];
 const RAYONS=['Fruits et légumes','Boucherie','Poissonnerie','Crèmerie','Épicerie salée','Épicerie sucrée','Vins et alcools','Entretien','Décoration de Noël','Jouets','Fêtes','Bricolage','Mode','High Tech','Frais','Épicerie'];
 const ORIGINE=['Fruits et légumes','Boucherie','Poissonnerie'];
 const ENG=[['engage','Engagé'],['attente','En attente'],['non','Non participant']];
-/* Familles de supports : elles décident du calendrier, du chemin de fer et des contrôles. */
+/* Familles de supports : elles décident du calendrier, du composition et des contrôles. */
 const TYPES={'Prospectus':{f:'imprime',pagine:1},'E-catalogue':{f:'numerique',pagine:1},'Affiche':{f:'imprime'},'Affiche A1':{f:'imprime'},'PLV':{f:'imprime'},'Flux Bonial':{f:'flux'},'Flux Tiendeo':{f:'flux'},'Bannières Meta':{f:'numerique'},'Bannières display':{f:'numerique'},'SMS / RCS':{f:'numerique'}};
 const FAMILLES={imprime:'Imprimé',numerique:'Numérique',flux:'Flux'};
 /* Jalons proposés par famille, en jours ouvrés avant l'échéance du support. */
-const MODELES={imprime:[['donnees','Données reçues',-15],['cdf','Chemin de fer validé',-12,1],['bat1','BAT 1 prêt pour revue',-8],['retours','Retours client',-6],['approb','BAT final approuvé',-2],['remise','Fichiers remis à l\'imprimeur',0]],
-  numerique:[['donnees','Données reçues',-10],['cdf','Chemin de fer validé',-8,1],['bat1','BAT 1 prêt pour revue',-6],['approb','Approbation',-3],['remise','Remise pour mise en ligne',0]],
+const MODELES={imprime:[['donnees','Données reçues',-15],['cdf','Brief infographie transmis',-12,1],['bat1','BAT 1 prêt pour revue',-8],['retours','Retours client',-6],['approb','BAT final approuvé',-2],['remise','Fichiers remis à l\'imprimeur',0]],
+  numerique:[['donnees','Données reçues',-10],['cdf','Brief infographie transmis',-8,1],['bat1','BAT 1 prêt pour revue',-6],['approb','Approbation',-3],['remise','Remise pour mise en ligne',0]],
   flux:[['donnees','Offres prêtes pour le flux',-4],['approb','Contrôle du flux',-2],['remise','Flux déposé',0]]};
 const TABS=[['cadrage','Brief'],['offres','Produits et offres'],['dispositif','Supports'],['magasins','Magasins'],['calendrier','Calendrier']];
 const S={operations:[],produits:[],magasins:[],supports:[],taches:[],journal:[],chemins:[],engagements:[]};
@@ -157,7 +157,7 @@ function refusCloture(o){const ss=supsOf(o.id),r=[],nr=ss.filter(s=>s.statut!=='
   if(!ss.length)r.push('Aucun support dans le dispositif.');if(nr.length)r.push('Non remis : '+nr.map(titre).join(', ')+'.');if(pe.length)r.push('Nouvelle révision requise : '+pe.map(titre).join(', ')+'.');return r}
 function alertes(o){const ss=supsOf(o.id),nu=nbBloq(utilisees(o));return {retard:tachesDe(o).filter(enRetard).length,bloq:nu,hors:nbBloq(prodsOf(o.id))-nu,perime:ss.filter(s=>revisionRequise(s)).length}}
 function pretProd(s,o){const b=o.brief||{},e=echeance(s,o),ps=offresDe(s),pg=pagesDe(s),sur=pg.some(p=>prodsOf(o.id).filter(x=>place(x,s)===p.n).length>p.cases),r=[[!!(briefComplet(b)),'Brief complet'],[typ(s).f==='imprime'?e<o.debut:e<=o.fin,'Échéance du support cohérente avec l\'opération']];
-  if(!baseDe(s).institutionnel){r.push(typ(s).pagine?[pg.length>0&&ps.length>0&&!sur,'Chemin de fer créé, au moins une offre placée, aucune page surchargée']:[ps.length>0,'Au moins une offre utilisée']);r.push([nbBloqS(s)===0,'Aucune anomalie bloquante sur les offres utilisées'])}
+  if(!baseDe(s).institutionnel){r.push(typ(s).pagine?[pg.length>0&&ps.length>0&&!sur,'Composition préparée, au moins une offre placée, aucune page surchargée']:[ps.length>0,'Au moins une offre utilisée']);r.push([nbBloqS(s)===0,'Aucune anomalie bloquante sur les offres utilisées'])}
   if(s.groupe)r.push([magsSup(s,o).length>0,'Au moins un magasin engagé dans la variante']);
   return r}
 
@@ -664,8 +664,8 @@ function supportProducts(s,o){
 }
 function compoHtml(s,o){const ps=prodsOf(o.id);
   const pg=pagesDe(s),libres=ps.filter(p=>place(p,s)==null);
-  return `<div class="sub2"><div class="row" style="justify-content:space-between"><h3>Chemin de fer</h3><a class="btn" href="${esc(dossierUrl(o,'production',s.id)+'&atelier=fer')}">Ouvrir la mise en page</a><button class="btn sm" data-addpage="${esc(s.id)}">${pg.length?'Ajouter une page':'Créer le chemin de fer'}</button></div>
-  ${(chemin(s)||{}).historique?`<p class="muted small" style="margin:0">Compositions précédentes conservées : ${chemin(s).historique.map(h=>'rév. '+h.rev+' du '+fd(h.date)+' ('+h.pages.length+' pages)').join(', ')}.</p>`:''}${pg.length?`<p class="muted small" style="margin:0">Touchez une offre pour choisir sa page, ou glissez-la sur une page.</p><div class="pages">${pg.map(p=>{const inn=ps.filter(x=>place(x,s)===p.n);return `<div class="page" data-page="${p.n}" data-sup="${esc(s.id)}"><div class="row" style="justify-content:space-between"><span class="pn">${p.n}</span><span class="pill ${inn.length>p.cases?'crit':inn.length===p.cases?'ok':''}">${inn.length}/${p.cases}</span></div><button class="btn sm" data-rub="${p.n}" data-sup="${esc(s.id)}" style="text-align:left">${esc(p.rubrique||'Rubrique')}</button>${inn.map(x=>`<button class="chip" draggable="true" data-chip="${esc(x.id)}" data-sup="${esc(s.id)}">${esc(x.libelle)}</button>`).join('')}</div>`}).join('')}</div>${libres.length?`<div><h3>Offres non placées dans ce support</h3><div class="row" style="margin-top:6px">${libres.map(x=>`<button class="chip" draggable="true" data-chip="${esc(x.id)}" data-sup="${esc(s.id)}">${esc(x.libelle)}</button>`).join('')}</div></div>`:''}`:vide('Pas encore de chemin de fer.')}</div>`}
+  return `<div class="sub2"><div class="row" style="justify-content:space-between"><h3>Composition</h3><a class="btn" href="${esc(dossierUrl(o,'production',s.id)+'&atelier=fer')}">Ouvrir la mise en page</a><button class="btn sm" data-addpage="${esc(s.id)}">${pg.length?'Ajouter une page':'Créer le composition'}</button></div>
+  ${(chemin(s)||{}).historique?`<p class="muted small" style="margin:0">Compositions précédentes conservées : ${chemin(s).historique.map(h=>'rév. '+h.rev+' du '+fd(h.date)+' ('+h.pages.length+' pages)').join(', ')}.</p>`:''}${pg.length?`<p class="muted small" style="margin:0">Touchez une offre pour choisir sa page, ou glissez-la sur une page.</p><div class="pages">${pg.map(p=>{const inn=ps.filter(x=>place(x,s)===p.n);return `<div class="page" data-page="${p.n}" data-sup="${esc(s.id)}"><div class="row" style="justify-content:space-between"><span class="pn">${p.n}</span><span class="pill ${inn.length>p.cases?'crit':inn.length===p.cases?'ok':''}">${inn.length}/${p.cases}</span></div><button class="btn sm" data-rub="${p.n}" data-sup="${esc(s.id)}" style="text-align:left">${esc(p.rubrique||'Rubrique')}</button>${inn.map(x=>`<button class="chip" draggable="true" data-chip="${esc(x.id)}" data-sup="${esc(s.id)}">${esc(x.libelle)}</button>`).join('')}</div>`}).join('')}</div>${libres.length?`<div><h3>Offres non placées dans ce support</h3><div class="row" style="margin-top:6px">${libres.map(x=>`<button class="chip" draggable="true" data-chip="${esc(x.id)}" data-sup="${esc(s.id)}">${esc(x.libelle)}</button>`).join('')}</div></div>`:''}`:vide('Pas encore de composition.')}</div>`}
 function carteSup(s,o){
   const b=baseDe(s),stores=magsSup(s,o),variants=s.groupe?[]:varsDe(s);
   const state=enProd(s)?'En production · '+libStat(s.statut):'En préparation';
@@ -812,7 +812,7 @@ function vAdministration(tab){let content='';
  if(tab==='magasins')content=`<section class="card"><div class="card-heading"><div><span class="section-label">Référentiel permanent</span><h2>Magasins</h2></div></div>${stores.toolbar}<p class="muted small">${ms.length} magasin(s). Les engagements, supports retenus et quantités se gèrent dans la préparation de chaque opération.</p>${ms.length?`<div class="scroll"><table><thead><tr><th>Magasin</th><th>Code point de vente</th><th>Réseau</th></tr></thead><tbody>${ms.map(m=>`<tr><td><b>${esc(m.nom)}</b></td><td>${esc(m.code||'—')}</td><td>${esc(m.reseau||'Réseau à préciser')}</td></tr>`).join('')}</tbody></table></div>`:vide('Aucun magasin avec ces critères.')}<p class="small muted">La fiche d’un magasin reste modifiable depuis l’onglet Magasins de son opération. Cet écran rassemble les référentiels en consultation.</p></section>`;
  if(tab==='modeles'){
  const list=filterList(Object.entries(TYPES).map(([name,t])=>({name,t,famille:FAMILLES[t.f],composition:t.pagine?'Paginé':'Non paginé'})),['famille','composition'],['nom','nomDesc']);
- content=`<section class="card"><span class="section-label">Référentiel des supports</span><h2>Familles et calendriers</h2>${list.toolbar}${list.count}<p class="small muted">Modèles utilisés par Studio pour proposer les jalons. Les paramètres et dates s’ajustent dans le dispositif de chaque opération.</p><div class="scroll"><table><thead><tr><th>Support</th><th>Famille</th><th>Composition</th></tr></thead><tbody>${list.visible.map(({name:n,t})=>`<tr><td><b>${esc(n)}</b></td><td>${FAMILLES[t.f]}</td><td>${t.pagine?'Chemin de fer paginé':'Sélection d’offres ou création institutionnelle'}</td></tr>`).join('')}</tbody></table></div><div class="grid">${Object.entries(MODELES).filter(([k])=>list.visible.some(r=>r.t.f===k)).map(([k,rows])=>`<details><summary>Jalons ${FAMILLES[k].toLowerCase()}</summary><div class="list">${rows.map(([,n,d])=>`<div><span>${esc(n)}</span><span class="small muted">${d===0?'À l’échéance':Math.abs(d)+' jours ouvrés avant'}</span></div>`).join('')}</div></details>`).join('')}</div></section>`;
+ content=`<section class="card"><span class="section-label">Référentiel des supports</span><h2>Familles et calendriers</h2>${list.toolbar}${list.count}<p class="small muted">Modèles utilisés par Studio pour proposer les jalons. Les paramètres et dates s’ajustent dans le dispositif de chaque opération.</p><div class="scroll"><table><thead><tr><th>Support</th><th>Famille</th><th>Composition</th></tr></thead><tbody>${list.visible.map(({name:n,t})=>`<tr><td><b>${esc(n)}</b></td><td>${FAMILLES[t.f]}</td><td>${t.pagine?'Composition paginé':'Sélection d’offres ou création institutionnelle'}</td></tr>`).join('')}</tbody></table></div><div class="grid">${Object.entries(MODELES).filter(([k])=>list.visible.some(r=>r.t.f===k)).map(([k,rows])=>`<details><summary>Jalons ${FAMILLES[k].toLowerCase()}</summary><div class="list">${rows.map(([,n,d])=>`<div><span>${esc(n)}</span><span class="small muted">${d===0?'À l’échéance':Math.abs(d)+' jours ouvrés avant'}</span></div>`).join('')}</div></details>`).join('')}</div></section>`;
  }
  if(tab==='droits')content=`<section class="card"><span class="section-label">Profils d’accès</span><h2>Utilisateurs et droits</h2><p>Accès actuel : <b>${CODE?profilAcces():'Lecture seule'}</b>.</p><div class="scroll"><table><thead><tr><th>Profil</th><th>Possibilités</th></tr></thead><tbody><tr><td>Consultation</td><td>Parcourir les dossiers et les créations.</td></tr><tr><td>Éditeur</td><td>Préparer et modifier les dossiers ; sans droit d’approbation ni de clôture.</td></tr><tr><td>Responsable</td><td>Approuver, déclarer une remise, clôturer et rouvrir la production.</td></tr></tbody></table></div></section>`;
  if(tab==='connexions')content=`<section class="card"><span class="section-label">Écosystème BigOne</span><h2>Connexions</h2><div class="list"><div><span><b>Données Studio</b><br><span class="small muted">Opérations, offres, magasins, supports et journal partagés.</span></span><span class="pill ${status==='ok'?'ok':'warn'}">${status==='ok'?'Données chargées':'Chargement à vérifier'}</span></div><div><span><b>BigOne Media</b><br><span class="small muted">Paquet de préparation accessible sur les supports numériques en Production. La programmation et la diffusion se font dans BigOne Media.</span></span><span class="pill">Préparation du paquet</span></div><div><span><b>BigOne Stores / BOSS</b><br><span class="small muted">Les magasins affichés sont ceux de Studio ; aucune synchronisation BOSS n’est implémentée.</span></span><span class="pill">Non connecté</span></div></div><div><a class="btn" href="${lien('production',cur)}">Ouvrir les supports de production</a></div></section>`;
@@ -1025,7 +1025,7 @@ async function ecrirePages(s,pg){const av=pagesDe(s);if(JSON.stringify(av)===JSO
   if(gele(s)&&av.length)d.historique=[...((ex&&ex.historique)||[]),{date:today(),rev:s.rev||1,pages:av}];
   if(!await w('chemins/'+s.id,d,ex?undefined:'set'))return false;
   const ch=pg.length!==av.length?av.length+' → '+pg.length+' pages':pg.filter((p,i)=>p.rubrique!==av[i].rubrique||p.cases!==av[i].cases).map(p=>'page '+p.n).join(', ');
-  if(av.length)await perimer(o,'Chemin de fer du support '+titre(s)+' modifié ('+ch+').',x=>x.id===s.id);return true}
+  if(av.length)await perimer(o,'Composition du support '+titre(s)+' modifiée ('+ch+').',x=>x.id===s.id);return true}
 async function placer(s,pid,n){const p=S.produits.find(x=>x.id===pid),o=opById(s.op),av=place(p,s);if(!p||av===n)return true;
   if(!await w('produits/'+pid,{placements:Object.assign({},p.placements,{[s.id]:n})}))return false;
   await perimer(o,'« '+p.libelle+' » '+(n==null?'retiré du':'déplacé dans le')+' support '+titre(s)+' (page '+(av??'—')+' → '+(n??'—')+').',x=>x.id===s.id);return true}
@@ -1156,7 +1156,7 @@ async function setStat(s,to){if((to==='valide'||to==='livre')&&!peutValider()){t
     if(typ(s).pagine)champs.push({k:'page',l:'Page concernée (facultatif)',t:'int'});
     return form('Demander une correction',champs,async r=>{
       const refus=await verifierDecision(s,to);if(refus)return refus;
-      if(r.page!=null&&!pagesDe(s).some(p=>p.n===r.page))return 'Choisissez une page du chemin de fer.';
+      if(r.page!=null&&!pagesDe(s).some(p=>p.n===r.page))return 'Choisissez une page du composition.';
       const retour={motif:r.motif,responsable:r.responsable,page:r.page??null};
       if(!await w('supports/'+s.id,{statut:to,retour}))return false;
       await jalon(s,'retours');
@@ -1315,8 +1315,8 @@ document.addEventListener('click',async e=>{
   if(d.engsup)return fEngSup(S.magasins.find(m=>m.id===d.engsup));
   if(d.rub){const s=sup(d.sup),pg=pagesDe(s),p=pg.find(x=>x.n===+d.rub);return form('Page '+p.n,[{k:'rubrique',l:'Rubrique',v:p.rubrique},{k:'cases',l:'Nombre de cases',t:'int',v:p.cases,req:1}],r=>ecrirePages(s,pg.map(x=>x.n===p.n?{n:x.n,rubrique:r.rubrique,cases:Math.max(1,r.cases)}:x)))}
   if(d.addpage){const s=sup(d.addpage),pg=pagesDe(s);if(pg.length)return ecrirePages(s,[...pg,{n:pg.length+1,rubrique:'',cases:4}]);
-    return form('Créer le chemin de fer',[{k:'n',l:'Nombre de pages',t:'int',v:8,req:1}],r=>r.n<1||r.n>200?'Indiquez entre 1 et 200 pages.':ecrirePages(s,Array.from({length:r.n},(_,i)=>({n:i+1,rubrique:i?'':'Une',cases:i?4:2}))))}
-  if(d.ouvrir){const s=sup(d.ouvrir);if(!pretProd(s,o).every(x=>x[0]))return;if(await w('supports/'+s.id,{prod:true,statut:'amonter'})){await jalon(s,'donnees');if(typ(s).pagine)await jalon(s,'cdf');await log(o.id,titre(s)+' ouvert en production : '+(s.institutionnel?'création institutionnelle':offresDe(s).length+' offre(s) sans anomalie bloquante')+(typ(s).pagine?', chemin de fer de '+pagesDe(s).length+' page(s)':'')+'.')}return}
+    return form('Créer le composition',[{k:'n',l:'Nombre de pages',t:'int',v:8,req:1}],r=>r.n<1||r.n>200?'Indiquez entre 1 et 200 pages.':ecrirePages(s,Array.from({length:r.n},(_,i)=>({n:i+1,rubrique:i?'':'Une',cases:i?4:2}))))}
+  if(d.ouvrir){const s=sup(d.ouvrir);if(!pretProd(s,o).every(x=>x[0]))return;if(await w('supports/'+s.id,{prod:true,statut:'amonter'})){await jalon(s,'donnees');if(typ(s).pagine)await jalon(s,'cdf');await log(o.id,titre(s)+' ouvert en production : '+(s.institutionnel?'création institutionnelle':offresDe(s).length+' offre(s) sans anomalie bloquante')+(typ(s).pagine?', composition de '+pagesDe(s).length+' page(s)':'')+'.')}return}
   if(a==='edit-op')return fOp(o);
   if(a==='brief')return fBrief(o);
   if(a==='new-prod')return fProd(null);

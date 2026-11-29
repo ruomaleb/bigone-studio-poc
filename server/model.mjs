@@ -1,11 +1,11 @@
 import {storeKits,changeKit,kitOptions} from './kit.mjs?v=20261129.3';
-import {editLayout, submitLayout, annotate, preserveProof} from './edition.mjs?v=20261129.3';
+import {editLayout, submitBrief, annotate, preserveProof, pdfProofs, briefOutdated} from './edition.mjs?v=20261129.5';
 import {bricoId, isBricoDemo, catalogueId, catalogueUrl, bricoProducts, bricoPreparationSupports, bricoVersions, usesBricoVersions, updateBricoVersionNames, bonialId, bricoBonial, missingBonialUnit} from './brico.mjs?v=20261129.3';
 import {axes, demoNetwork, demoGroups, participantsOf, targetPlan, networkText, demoId, demoFields} from './targeting.mjs';
 const MODELES = {
   imprime: [
     ['donnees', 'Données reçues', -15],
-    ['cdf', 'Chemin de fer validé', -12, 1],
+    ['cdf', 'Brief infographie transmis', -12, 1],
     ['bat1', 'BAT 1 prêt pour revue', -8],
     ['retours', 'Retours client', -6],
     ['approb', 'BAT final approuvé', -2],
@@ -13,7 +13,7 @@ const MODELES = {
   ],
   numerique: [
     ['donnees', 'Données reçues', -10],
-    ['cdf', 'Chemin de fer validé', -8, 1],
+    ['cdf', 'Brief infographie transmis', -8, 1],
     ['bat1', 'BAT 1 prêt pour revue', -6],
     ['approb', 'Approbation', -3],
     ['remise', 'Remise pour mise en ligne', 0]
@@ -875,17 +875,12 @@ export function mutate(s, action, p, scope) {
     if (!recordConsultation(s,t,p.v)) return false;
   } else if (action.startsWith('kit-')) {
     if (!changeKit(s,action,{...p,author:'Studio'},required)) return false;
-  } else if (['layout','submitLayout','annotation'].includes(action)) {
+  } else if (['layout','submitLayout','submitBrief','annotation'].includes(action)) {
     const x=s.supports.find(v=>v.id===p.id);
     required(x,'Support absent.');
     if(action==='layout') editLayout(s,x,p);
     if(action==='annotation' && !annotate(s,x,p,'Studio')) return false;
-    if(action==='submitLayout'){
-      const before={revision:x.revision,at:date(),decision:x.state,comment:'Épreuve précédente',file:x.file,...reviewSnapshot(s,x)};
-      if(!submitLayout(s,x)) return false;
-      if(before.revision!==x.revision) x.history.push(before);
-      x.history.push({revision:x.revision,at:date(),decision:'En revue',comment:'Mise en page transmise au BAT',file:'',...reviewSnapshot(s,x)});
-    }
+    if(['submitBrief','submitLayout'].includes(action) && !submitBrief(s,x)) return false;
   } else if (action === 'reply') {
     required(t && t.targeted !== false, 'Ce point de vente ne fait pas partie du ciblage.', 403);
     required(!isBricoDemo(s) || s.engagementsOpened, 'Les engagements ne sont pas encore ouverts.',409);
@@ -1133,6 +1128,11 @@ export function mutate(s, action, p, scope) {
         'Remis': ['Validé']
       };
       if (p.step==='Nouvelle révision') preserveProof(s,x);
+      if(x.layoutBrief && p.step==='En revue') required(false,'Déposez le PDF dans la production du support.');
+      if(x.layoutBrief && ['Validé','Remis'].includes(p.step)) {
+        required(pdfProofs(x).some(v=>v.revision===x.revision && v.round>=3),'Déposez et relisez le BAT 3 avant la validation finale.');
+        required(!briefOutdated(s,x),'Le brief a changé. Déposez le PDF correspondant au brief à jour.');
+      }
       if (p.step==='Validé') required(!(x.comments||[]).some(c=>c.revision===x.revision&&!c.resolved),'Traitez les commentaires ouverts du BAT avant de valider.');
       if (p.step === 'Validé' || p.step === 'Remis') required((x.variants || []).every(z => variantCurrent(s, x, z)),
         'Revoyez les variantes locales avant de valider le BAT.');
@@ -1152,6 +1152,7 @@ export function mutate(s, action, p, scope) {
       });
       if (p.step === 'Nouvelle révision') {
         x.revision++;
+        if(x.layoutBrief){x.file='';delete x.attachment;}
         x.review = false;
         x.state = 'En préparation'
       } else x.state = p.step
