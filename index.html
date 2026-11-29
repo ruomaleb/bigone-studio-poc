@@ -7,7 +7,7 @@
 <title>BigOne Studio</title>
 <link rel="preload" as="font" type="font/otf" href="assets/fonts/gilmer-400.otf" crossorigin>
 <link rel="preload" as="font" type="font/otf" href="assets/fonts/diagramm-700.otf" crossorigin>
-<link rel="stylesheet" href="assets/studio.css?v=2026-11-28.8">
+<link rel="stylesheet" href="assets/studio.css?v=2026-11-29.1">
 <link rel="stylesheet" href="assets/product-sheet.css?v=9">
 </head>
 <body>
@@ -43,13 +43,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="assets/visuels.js?v=2026-11-28.2"></script>
 <script src="assets/product-sheet.js?v=8"></script>
-<script src="assets/studio-navigation.js?v=20261128.6"></script>
+<script src="assets/studio-directory.js?v=20261129.1"></script>
+<script src="assets/studio-navigation.js?v=20261129.1"></script>
 <script src="assets/list-filters.js?v=20261128.6"></script>
 <script>
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PUBLIC=true;
-const VERSION='2026-11-28.8';
+const VERSION='2026-11-29.1';
 const STATUTS=[['amonter','À monter'],['maquette','BAT en préparation'],['bat','BAT prêt à relire'],['corrections','Corrections'],['valide','Approuvé'],['livre','Remis']];
 const CHECKS=[['donnees','Prix et libellés conformes aux données'],['mentions','Mentions légales présentes'],['logos','Logos et signature'],['charte','Charte graphique respectée'],['fiche','Conforme à la fiche technique'],['comparaison','PDF de comparaison relu'],['natifs','Fichiers natifs déposés']];
 const RAYONS=['Fruits et légumes','Boucherie','Poissonnerie','Crèmerie','Épicerie salée','Épicerie sucrée','Vins et alcools','Entretien','Décoration de Noël','Jouets','Fêtes','Bricolage','Mode','High Tech','Frais','Épicerie'];
@@ -100,7 +101,6 @@ function controles(p,prix){const b=[],a=[],px=prix===undefined?p.prix:prix,o=S.o
 const mecaTxt=p=>p.mecanique||(p.mecaType==='lot'?'Lot de '+(p.lotQte||'?'):p.mecaType==='cond'?'Avantage : '+(p.condition||'condition à préciser'):p.mecaType==='remise'?MECA.remise:'');
 const nbBloq=ps=>ps.reduce((n,p)=>n+controles(p).b.length,0);
 const opById=id=>S.operations.find(o=>o.id===id);
-const suivi=o=>o.suivi??o.source!=='public';
 const sorted=()=>[...S.operations].sort((a,b)=>(a.debut||'').localeCompare(b.debut||''));
 const prodsOf=id=>S.produits.filter(p=>p.op===id);
 const supsOf=id=>S.supports.filter(s=>s.op===id).sort((a,b)=>a.id.localeCompare(b.id));
@@ -163,7 +163,7 @@ function pretProd(s,o){const b=o.brief||{},e=echeance(s,o),ps=offresDe(s),pg=pag
 
 /* ---------- base de données ---------- */
 function toast(m){$('#toast').textContent=m;clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').textContent='',4500)}
-const SB='https://etmuhdohnalwxlqhsfnf.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV0bXVoZG9obmFsd3hscWhzZm5mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ2NDUxMzUsImV4cCI6MjExMDIyMTEzNX0.Jiy4H8jHLm3ykZF-673Lu_RGyhEc9YDre9LitZ6w5tg',HD={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'};
+const {SB,HD,readDocs,suivi}=StudioDirectory;
 let CODE=null,ROLE='',NOM='';try{if(PUBLIC){CODE=localStorage.getItem('bos-code');ROLE=localStorage.getItem('bos-role')||'';NOM=localStorage.getItem('bos-nom')||''}}catch(e){}
 const peutValider=()=>!PUBLIC||ROLE!=='editeur';
 function retenirCode(c,r){CODE=c;ROLE=r.role||'';NOM=r.nom||'';try{localStorage.setItem('bos-code',c);localStorage.setItem('bos-role',ROLE);localStorage.setItem('bos-nom',NOM)}catch(e){}}
@@ -196,12 +196,6 @@ function catalogReadScope(){
   if(section==='contenus' && (needsOperation(kind)||kind==='operations'&&filterParams().has('destination')))return directoryState().op;
   if(!kind && ['produits','assets','production','flux'].includes(section))return directoryState().op;
   return null;
-}
-async function readDocs(filters={}){
-  const query=new URLSearchParams({select:'col,id,data,version',order:'col,id',...filters});
-  const response=await fetch(SB+'/rest/v1/docs?'+query,{headers:HD});
-  if(!response.ok)throw Error('Catalogue indisponible.');
-  return response.json();
 }
 async function catalogRows(scope){
   if(scope===null)return readDocs();
@@ -280,8 +274,6 @@ function curOp(){if(status==='loading'&&!S.operations.length)return null;let o=o
 const src=s=>s==='public'?'<span class="pill src" title="Relevé sur les sites publics le 14/11/2026">Relevé public</span>':s==='matrice'?'<span class="pill src">Matrice</span>':'';
 const periode=o=>fd(o.debut)+' → '+fd(o.fin);
 const prixTxt=v=>v==null?'aucun':v.toFixed(2).replace('.',',')+' €';
-function opSelect(v,tab){const ops=sorted().filter(suivi),opt=o=>`<option value="${esc(o.id)}"${o.id===cur?' selected':''}>${esc(o.nom)} (${periode(o)})</option>`,a=ops.filter(o=>!o.cloture),c=ops.filter(o=>o.cloture);
-  return `<label class="op-picker">Changer d’opération<select id="opsel" data-v="${v}" data-tab="${tab||''}" aria-label="Opération">${a.length?'<optgroup label="Dossiers ouverts">'+a.map(opt).join('')+'</optgroup>':''}${c.length?'<optgroup label="Clôturés">'+c.map(opt).join('')+'</optgroup>':''}</select></label>`}
 function texteJournal(entree){
   const texte=entree.texte || '';
   if(/ : BAT \d+/.test(texte))return texte.replace(/\. Aucun envoi effectué par le prototype\.$/, '. Fichier à transmettre au destinataire.');
@@ -341,7 +333,7 @@ function enTete(o,actif){
   links.push([lien('production',o.id),'Assets et BAT','production']);
   return `<nav class="workspace-menu dossier-tabs" aria-label="Rubriques de l’opération"><p>Dans cette opération</p>${links.map(([h,label,k])=>`<a href="${esc(h)}"${k===actif?' aria-current="page"':''}>${uiIcon(icons[k])}${label}</a>`).join('')}</nav>`;
 }
-function operationHeading(o,espace,tab){return `<div class="hd"><div><h1>${esc(o.nom)}</h1><p class="sub">${esc(resOp(o))} · ${periode(o)}${o.cloture?' · Dossier clôturé':''}</p></div>${opSelect(espace,tab)}</div>`}
+function operationHeading(o){return `<div class="hd"><div><h1>${esc(o.nom)}</h1><p class="sub">${esc(resOp(o))} · ${periode(o)}${o.cloture?' · Dossier clôturé':''}</p></div></div>`}
 /* ---------- Pilotage, recherche et accès aux contenus ---------- */
 const priorityGroups={crit:'À débloquer',warn:'À examiner',ok:'Prêtes à poursuivre'};
 function priorityPanel(todo){
@@ -484,21 +476,8 @@ function directoryState(){
   const params=filterParams();
   return {q:params.get('q')||'',op:params.get('op')||''};
 }
-function choiceTarget(kind,o) {
-  const params=filterParams(),target=params.get('destination')||'';
-  const [page]=target.split('?');
-  if(['informations','participants','supports','configurer','produits','production','flux'].includes(page)){
-    const demo=['bd-2704-deco','u-2649-pbs'].includes(o.id);
-    if(!o.cloture && (demo || ROLE==='responsable'||page==='flux')){
-      const args=new URLSearchParams({op:o.id});
-      if(params.get('mode')==='partage'||!demo)args.set('mode','partage');
-      if(o.id==='bd-2704-deco' && params.get('parcours')==='production')args.set('parcours','production');
-      return 'operation/?'+args+'#'+target;
-    }
-    if(kind==='operations')return lien('preparation',o.id,'cadrage');
-  }
-  const url=directoryLink(kind,o.id);
-  return kind==='produits'&&params.get('vue')==='liste'?url+'&vue=liste':url;
+function choiceTarget(kind,o){
+  return StudioDirectory.target(kind,o,filterParams(),ROLE);
 }
 function operationChooser(kind,unavailable=false){
   const query=filterParams().get('choix')||'',d=directories[kind],flux=filterParams().get('destination')?.split('?')[0]==='flux';
@@ -517,10 +496,10 @@ function vDirectory(kind){
   const d=directories[kind],{q,op}=directoryState(),ops=sorted().filter(suivi);
   const scoped=needsOperation(kind),selected=op&&ops.find(o=>o.id===op);
   if((scoped&&!selected)||(kind==='operations'&&filterParams().has('destination')))return operationChooser(kind,!!op&&!selected);
-  if(scoped&&PUBLIC&&status!=='ok')return `<div class="hd"><h1>${esc(selected.nom)}</h1><a href="${directoryLink(kind)}">Changer d’opération</a></div>${banner()}`;
+  if(scoped&&PUBLIC&&status!=='ok')return `<div class="hd"><h1>${esc(selected.nom)}</h1></div>${banner()}`;
   const list=filterList(contentItems(kind,scoped?op:null),contentFilters[kind],contentSorts[kind],{query:q,searchKey:'q',matches:matchesContent});
   const prep=d.nav==='preparation',mode=kind==='produits'?productView():null;
-  const heading=`<div class="hd"><div class="icon-heading">${iconBadge(kind)}<h1>${d.label}</h1></div>${scoped?`<div class="current-operation">${uiIcon('operations')}<strong>${esc(selected.nom)}</strong><a href="${directoryLink(kind)}">Changer d’opération</a></div>`:''}${mode?productViewSwitch(mode):''}${prep?'<button class="btn pri" data-act="new-op">Créer une opération</button>':''}</div>${banner()}`;
+  const heading=`<div class="hd"><div class="icon-heading">${iconBadge(kind)}<h1>${d.label}</h1></div>${mode?productViewSwitch(mode):''}${prep?'<button class="btn pri" data-act="new-op">Créer une opération</button>':''}</div>${banner()}`;
   const navigation=`<aside class="catalog-sidebar">
     ${prep?`<nav class="workspace-menu" aria-label="Contenus de préparation"><p>Préparation</p>${['operations','supports'].map(k=>`<a href="${directoryLink(k,scoped&&needsOperation(k)?op:null)}"${k===kind?' aria-current="page"':''}>${uiIcon(k)}${directories[k].item}</a>`).join('')}</nav>`:''}
     ${list.toolbar}</aside>`;
@@ -743,7 +722,7 @@ function vPreparation(tab,context){const o=curOp();if(!o)return `<div class="hd"
  const T={cadrage:tCadrage,offres:tOffres,magasins:tMagasins,dispositif:tDispositif,calendrier:tCalendrier};
  const content=T[tab](o,context);
  const onSupport=tab==='dispositif'&&context&&supsOf(o.id).some(s=>encodeURIComponent(s.id)===context);
- const heading=onSupport?`<div class="support-context"><div><strong>${esc(o.nom)}</strong><span>${esc(resOp(o))} · ${periode(o)}${o.cloture?' · Dossier clôturé':''}</span></div>${opSelect('preparation',tab)}</div>`:operationHeading(o,'preparation',tab);
+ const heading=onSupport?`<div class="support-context"><div><strong>${esc(o.nom)}</strong><span>${esc(resOp(o))} · ${periode(o)}${o.cloture?' · Dossier clôturé':''}</span></div></div>`:operationHeading(o);
  return workspace(enTete(o,tab),dossierStudio(o,tab,context)+content,heading+banner())}
 
 
@@ -754,7 +733,7 @@ function probleme(s){const r=[],n=nbBloqS(s),t=S.taches.filter(x=>x.support===s.
 const boutons=s=>`<button class="btn sm" data-chk="${esc(s.id)}">Contrôles et fiche</button><button class="btn sm" data-brief="${esc(s.id)}">Copier le brief</button>${typ(s).f!=='imprime'?`<button class="btn sm" data-paquet="${esc(s.id)}">Préparer le paquet Media</button>`:''}${gele(s)?`<button class="btn sm" data-rev="${esc(s.id)}">Nouvelle révision</button>`:''}`;
 const selStat=s=>`<select data-stat="${esc(s.id)}" aria-label="Statut ${esc(titre(s))}">${STATUTS.map(([k,l])=>`<option value="${k}"${s.statut===k?' selected':''}>${l}</option>`).join('')}</select>`;
 function vProduction(supportKey,revisionKey){const o=curOp();if(!o)return '<div class="hd"><div><p class="eyebrow">Production des supports</p><h1>Production</h1></div><a class="btn" href="#preparation">Ouvrir la préparation</a></div>'+banner()+vide('Les supports apparaîtront ici une fois préparés dans le dispositif.');
-  return workspace(enTete(o,'production'),dossierStudio(o,'production',supportKey,revisionKey)+productionContent(o,supportKey,revisionKey),operationHeading(o,'production')+banner());
+  return workspace(enTete(o,'production'),dossierStudio(o,'production',supportKey,revisionKey)+productionContent(o,supportKey,revisionKey),operationHeading(o)+banner());
 }
 function productionContent(o,supportKey,revisionKey){
   const tous=supsOf(o.id),att=tous.filter(s=>!enProd(s)),jr=S.journal.filter(j=>j.op===o.id).sort((a,b)=>b.date.localeCompare(a.date));
@@ -854,8 +833,15 @@ function render(){
  const trail=r.v==='accueil'?'':`<nav class="breadcrumb" aria-label="Fil d’Ariane"><a href="#accueil">Studio</a><span aria-hidden="true">›</span>${inOp?`<a href="${directoryLink(dir,needsOperation(dir)?scopedId:null)}">${label}</a>`:`<span>${label}</span>`}</nav>`;
  $('#view').innerHTML=trail+VUES[r.v](r.tab,r.context)+`<footer class="app-footer"><span><strong>BigOne Studio</strong> · Nanotera</span><span>Version ${VERSION}</span></footer>`;
  const urls={pilotage:'#accueil',preparation:scopedId?lien('preparation',scopedId,'cadrage'):directoryLink('operations'),produits:directoryLink('produits',scopedId),production:directoryLink('assets',scopedId),administration:'#administration--magasins'};
- StudioNavigation.draw(StudioNavigation.spaces(urls),active);
  const dossier=scopedId&&opById(scopedId);
+ const picker=dossier&&{
+   title:dossier.nom,
+   directory:directoryLink(dir),
+   choices:S.operations.filter(op=>op.id!==dossier.id&&suivi(op))
+     .sort((a,b)=>Number(Boolean(a.cloture))-Number(Boolean(b.cloture))||compareFrench.compare(a.nom,b.nom))
+     .map(op=>({label:op.nom,href:inOp?lien(r.v,op.id,r.v==='preparation'?r.tab:null):choiceTarget(dir,op)}))
+ };
+ StudioNavigation.draw(StudioNavigation.spaces(urls),active,picker);
  const canConfigure=dossier&&!dossier.cloture&&(ROLE==='responsable'||['bd-2704-deco','u-2649-pbs'].includes(dossier.id));
  StudioNavigation.settings(canConfigure?dossierUrl(dossier,'configurer'):null);
  const contextual=$('#view .workspace-menu');
@@ -1369,7 +1355,6 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',async e=>{const t=e.target,d=t.dataset,o=curOp();
   if(d.facet)return refreshFilteredView(t);
-  if(t.id==='opsel')return aller(d.v,t.value,d.tab);
   if(!(d.task||d.eng||d.stat))return;
   if(!peutEcrire())return render();
   if(o.cloture){toast('Production clôturée : rouvrez le dossier pour le modifier.');return render()}
