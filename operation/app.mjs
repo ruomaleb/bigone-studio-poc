@@ -1,7 +1,9 @@
-import {bricoId,isBricoDemo,usesBricoVersions,versionLabel,versionOptions} from '../server/brico.mjs?v=20261128.8';
-import {pilotIntro,pilotParticipants,shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261128.8';
-import {monitor} from './monitor.mjs?v=20261129.2';
-import {editorController} from './editor.mjs?v=20261128.8';
+import {kitOptions} from '../server/kit.mjs?v=20261129.3';
+import {operationCatalogue} from '../server/catalogue.mjs?v=20261129.3';
+import {isBricoDemo,versionLabel,versionOptions} from '../server/brico.mjs?v=20261129.3';
+import {shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261129.3';
+import {monitor} from './monitor.mjs?v=20261129.3';
+import {editorController} from './editor.mjs?v=20261129.3';
 import {axes, matches, targetPlan, participantsOf, projectCatalog} from '../server/targeting.mjs';
 import {
   blank,
@@ -11,7 +13,7 @@ import {
   impactedVersions,
   commonPlan,
   localVariantPrices
-} from '../server/model.mjs?v=20261128.8';
+} from '../server/model.mjs?v=20261129.3';
 import {
   esc,
   info,
@@ -30,17 +32,19 @@ import {
   checks,
   filterStores,
   euros
-} from './views.mjs?v=20261128.8';
+} from './views.mjs?v=20261129.3';
 import {
   setupChat
-} from './chat.mjs?v=8';
+} from './chat.mjs?v=20261129.3';
 const apiRoot = 'https://bigone-studio-operations.github-46e.workers.dev';
 const $ = s => document.querySelector(s),
   params = new URLSearchParams(location.search);
 const slot = params.get('participant'), reviewerSlot=params.get('relecture'), kitSlot=params.get('epreuve'),
-  opId=params.get('op')||((slot||reviewerSlot||kitSlot)?'u-2649-pbs':null),
-  shared = params.get('mode') === 'partage' || !['bd-2704-deco','u-2649-pbs'].includes(opId);
-const storageKey = 'studio.operations.v1.' + (kitSlot ? 'epreuve.'+opId+'.'+kitSlot : reviewerSlot ? 'relecture.'+opId+'.'+reviewerSlot : slot ? 'magasin.' + slot + (opId === 'u-2649-pbs' ? '' : '.' + opId) : shared ? 'partage.' + opId : opId === 'u-2649-pbs' ? 'essai' : 'essai.' + opId);
+  opId=params.get('op')||((slot||reviewerSlot||kitSlot)?StudioDirectory.legacyInvitationOperation:null),
+  example = StudioDirectory.example(opId),
+  archive = params.get('mode') === 'archive',
+  shared = archive || params.get('mode') === 'partage' || !example;
+const storageKey = 'studio.operations.v1.' + (kitSlot ? 'epreuve.'+opId+'.'+kitSlot : reviewerSlot ? 'relecture.'+opId+'.'+reviewerSlot : slot ? 'magasin.' + slot + (example?.legacyStorage ? '' : '.' + opId) : shared ? (archive?'archive.':'partage.') + opId : example?.legacyStorage ? 'essai' : 'essai.' + opId);
 const pilotRequest=params.get('parcours')==='production' && !slot && !reviewerSlot && !kitSlot && !shared;
 const sessionKey=storageKey+(params.get('parcours')==='production'?'.production':'');
 
@@ -156,8 +160,13 @@ function operationRecord() {
       } : {})
     })
   }));
-  if(s.kit?.product===p.id)pieces.push({name:'Kit digital Gaia',detail:'Carré et vertical',href:route('production',{vue:'kit'})});
-  if(s.op.id===bricoId && ['bd-03','bd-01','bd-06','bd-04'].includes(p.id) && p.versions.includes('V1'))pieces.push({name:'Accueil E-catalogue · Sud',detail:'Visuel de l’édition NT-V1-SUD',href:route('flux',{vue:'visuels',edition:'NT-V1-SUD'})});
+  if(s.kit?.product===p.id)pieces.push({name:kitOptions(s).name,detail:'Carré et vertical',href:route('production',{vue:'kit'})});
+  const {source}=operationCatalogue(s)||{};
+  if(source?.homeOffers?.includes(p.id)){
+    for(const [edition,name,version] of source.editions||[]){
+      if(p.versions.includes(version))pieces.push({name:'Accueil E-catalogue · '+name,detail:'Visuel de l’édition '+edition,href:route('flux',{vue:'visuels',edition})});
+    }
+  }
   const exports = s.flows.filter(f => p.versions.includes(f.v)).map(f => ({
     name: f.name,
     detail: 'Flux · ' + versionLabel(s,f.v) + ' · ' + f.stage,
@@ -217,7 +226,8 @@ function operationDirectory(destination){
   const kind=page==='produits'?'produits':['production','flux'].includes(page)?'assets':page==='supports'?'supports':'operations';
   const q=new URLSearchParams({destination});
   if(params.get('parcours')==='production')q.set('parcours','production');
-  if(params.get('mode')==='partage')q.set('mode','partage');
+  if(opId)q.set('mode',shared?'partage':'essai');
+  else if(params.get('mode')==='essai')q.set('mode','essai');
   return {kind, q, href:'../#contenus--'+kind+'?'+q};
 }
 let operationList;
@@ -230,7 +240,7 @@ function operationMenu(page, operation) {
       operationList = projectCatalog({operations, supports:[], magasins:[]},Boolean(readStore('bos-code'))).operations;
     }
     const role = readStore('bos-role');
-    return operationList.filter(o=>o.id!==operation.id && StudioDirectory.suivi(o) && (page!=='flux' || !o.cloture))
+    return operationList.filter(o=>o.id!==operation.id && StudioDirectory.suivi(o) && (page!=='flux' || !o.cloture || role==='responsable'))
       .sort((a,b)=>Number(Boolean(a.cloture))-Number(Boolean(b.cloture)) || a.nom.localeCompare(b.nom,'fr'))
       .map(o=>({label:o.nom,href:'../'+StudioDirectory.target(kind,o,q,role)}));
   }};
@@ -295,21 +305,21 @@ function render() {
     return;
   }
   const content = {
-    informations: () => (s.kit?pilotIntro(s):'')+info(s,q),
-    participants: () => s.kit ? pilotParticipants(s,q):participants(s,q),
+    informations: () => info(s,q),
+    participants: () => participants(s,q),
     supports: () => supports(s, q),
     produits: () => pim(s, q),
-    production: () => s.kit && q.has('vue') ? kitView(s,q) : (s.kit?pilotIntro(s):'')+supports(s,q,true),
+    production: () => s.kit && ['kit','bat','remises'].includes(q.get('vue')) ? kitView(s,q) : supports(s,q,true),
     flux: () => monitor(s,q),
-    configurer: () => summaryFrame(page, q)+(s.kit?pilotFrame(s,true):''),
+    configurer: () => s.op.closed ? info(s,q) : summaryFrame(page, q)+(s.kit?pilotFrame(s,true):''),
     participation: () => shop && isBricoDemo(s) && !s.engagementsOpened ? '<section class="sheet">Les engagements ne sont pas encore ouverts.</section>' : s.config.productionPilot && shop && q.get('vue')==='annee' ? shopYear(s,shopDossiers) : s.config.productionPilot ? shopView(s,q.get('id'),shop) : summaryFrame(page,q)
   } [page]();
   $('#main').innerHTML = '<div class="crumb">' + (shop ? 'Studio' : link('../#accueil', 'Studio', 'toplink')) + ' &nbsp; › &nbsp; ' + esc(shop ? 'Participation' :
-      page==='configurer'?'Réglages de l’opération':sections[g][0]) + ' &nbsp; › &nbsp; ' + esc(s.op.id === 'u-2649-pbs' ? 'S49' : s.op.title) + '</div><div class="ophead"><div><h1>' + esc(s.op.title) +
+      page==='configurer'?'Réglages de l’opération':sections[g][0]) + ' &nbsp; › &nbsp; ' + esc(s.op.title) + '</div><div class="ophead"><div><h1>' + esc(s.op.title) +
     '</h1><div class="meta"><span>' + esc(shop ? s.stores[0].name : s.op.network) + '</span> · <span>' + esc(s.op.start) + ' au ' + esc(s.op.end) +
-    '</span> · <span>' + esc(s.op.scope) + '</span></div></div>' + tag(ctx.workspace.startsWith('shared:') && !isBricoDemo(s) ? 'Dossier partagé' : 'Dossier de démonstration',
+    '</span> · <span>' + esc(s.op.scope) + '</span></div></div>' + tag(s.op.closed?'Dossier clôturé':ctx.workspace.startsWith('shared:') ? 'Dossier partagé' : 'Dossier de démonstration',
       'violet') + '</div><div><div id="content">' + content + (!shop &&
-      ctx.workspace.startsWith('shared:') && !isBricoDemo(s) ? '<p>' + link('../?classique=1#preparation--' + encodeURIComponent(s.op.id) + '--cadrage', 'Outils du dossier d’origine',
+      (ctx.workspace.startsWith('shared:')||s.op.closed) ? '<p>' + link('../?classique=1#preparation--' + encodeURIComponent(s.op.id) + '--cadrage', 'Outils du dossier d’origine',
         'quiet') + '</p>' : '') + '</div></div>';
   if(s.kit && page==='production' && q.has('vue'))mountKit(s,api);
   if(digitalBat)$('#content .sectionhead')?.insertAdjacentHTML('beforeend',StudioNavigation.focusButton());
@@ -724,7 +734,7 @@ document.addEventListener('submit', async e => {
     e.preventDefault();const form=e.target, data=Object.fromEntries(new FormData(form));
     if(form.id==='kit-response'){
       const button=e.submitter;if(button)button.disabled=true;
-      try{await save('reply',shopPayload(form,true));notify('Participation enregistrée.');}catch(err){notify(err.message);}finally{if(button)button.disabled=false;}
+      try{await save('reply',shopPayload(form,true,ctx.state));notify('Participation enregistrée.');}catch(err){notify(err.message);}finally{if(button)button.disabled=false;}
     }else if(form.id==='kit-filter'){location.hash=route('production',{vue:'kit',...data});}
     else{location.hash=route('flux',{...Object.fromEntries(current().q),...data});}
     return;
@@ -812,7 +822,6 @@ window.studioWizard = () => {
     eligibility: products.map(p => Object.fromEntries(s.config.versions.map(v => [v.id, p.versions.includes(v.id)])))
   };
   return {
-    namedVersions:usesBricoVersions(s),
     pimLink:v=>location.pathname+location.search+route("produits",{v}),
     consultVersion: shop ? v => save('consultVersion',{v},false) : null,
     shop, canConfigure:!shop && page==='configurer', axes, matches, targetPlan, network: shop ? [] : s.stores, groups:s.targetGroups || [], legacy:!!s.legacyAssignments,
@@ -924,6 +933,7 @@ async function start(code) {
   writeStore(sessionKey, key);
   await api('/session', {
     operation: opId,
+    ...(archive?{archive:true}:{}),
     ...(pilotRequest?{scenario:'production'}:{}),
     ...(code ? {
       code

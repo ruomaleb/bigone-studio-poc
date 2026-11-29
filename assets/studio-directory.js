@@ -11,19 +11,24 @@ const StudioDirectory = (() => {
 
   const suivi = operation => operation.suivi ?? operation.source !== 'public';
 
+  const examples = {'bd-2704-deco':{production:true}, 'u-2649-pbs':{legacyStorage:true}};
+  const example = id => Object.hasOwn(examples,id)?examples[id]:null;
+  const canOpen = (operation,role) => role==='responsable' || !operation.cloture && !!example(operation.id);
+  const legacyInvitationOperation = Object.keys(examples).find(id=>examples[id].legacyStorage);
+
   function target(kind, operation, params, role) {
     const id = operation.id;
-    const scenarioPage = role === 'responsable' && operation.scenario === 'brico-demo'
-      ? {produits:'produits', assets:'production', supports:'supports'}[kind]
-      : '';
-    const destination = params.get('destination') || scenarioPage || '';
+    const fromDirectory = role==='responsable' && !params.has('classique')
+      ? {produits:'produits', assets:'production', supports:'supports'}[kind] : '';
+    const destination = params.get('destination') || fromDirectory || '';
     const page = destination.split('?')[0];
     if (['informations','participants','supports','configurer','produits','production','flux'].includes(page)) {
-      const demo = ['bd-2704-deco','u-2649-pbs'].includes(id);
-      if (!operation.cloture && (demo || role === 'responsable' || page === 'flux')) {
+      const demo = example(id);
+      if (canOpen(operation,role) || (!operation.cloture && page==='flux')) {
         const query = new URLSearchParams({op:id});
-        if (params.get('mode') === 'partage' || !demo) query.set('mode','partage');
-        if (id === 'bd-2704-deco' && params.get('parcours') === 'production') query.set('parcours','production');
+        if (operation.cloture) query.set('mode','archive');
+        else if (params.get('mode') === 'partage' || !demo || role==='responsable' && params.get('mode')!=='essai' && !params.has('parcours')) query.set('mode','partage');
+        if (!operation.cloture && demo?.production && params.get('parcours') === 'production') query.set('parcours','production');
         return 'operation/?'+query+'#'+destination;
       }
       if (kind === 'operations') return '#preparation--'+id+'--cadrage';
@@ -33,5 +38,5 @@ const StudioDirectory = (() => {
     return '#contenus--'+kind+'?'+query;
   }
 
-  return {SB,HD,readDocs,suivi,target};
+  return {SB,HD,readDocs,suivi,target,example,canOpen,legacyInvitationOperation};
 })();

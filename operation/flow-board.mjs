@@ -1,6 +1,7 @@
-import {esc,route} from './views.mjs?v=20261128.8';
-import {eligible} from '../server/model.mjs?v=20261128.8';
-import {bricoId,missingBonialUnit,displayVersions,usesBricoVersions,versionLabel} from '../server/brico.mjs?v=20261128.8';
+import {isDigitalCatalogue,cataloguePublication} from '../server/catalogue.mjs?v=20261129.3';
+import {esc,route} from './views.mjs?v=20261129.3';
+import {eligible} from '../server/model.mjs?v=20261129.3';
+import {missingBonialUnit,displayVersions,versionLabel} from '../server/brico.mjs?v=20261129.3';
 
 const icons={
   export:'<path d="M13 3H5v18h14V9zM13 3v6h6M8 15h8m-3-3 3 3-3 3"/>',
@@ -35,15 +36,15 @@ function filterSelect(key,label,options,value,all){
 function filterDate(name,label,value){
   return '<label class="board-date"><span>'+label+'</span><input type="date" name="'+name+'" value="'+esc(value)+'"></label>';
 }
-function entries(s,editions,p){
+function entries(s,editions,p,catalogue){
   const all=s.config.versions.map(v=>v.id);
   const records=[];
-  for(const x of s.supports.filter(x=>/^e-catalogue\b/i.test(x.name)||x.id==='bd-ecatalogue')){
-    const territorial=s.op.id===bricoId && x.id==='bd-ecatalogue';
-    const pilot=territorial&&s.kit;
+  for(const x of s.supports.filter(isDigitalCatalogue)){
+    const territorial=catalogue?.support.id===x.id && editions.length>0;
+    const publication=territorial?cataloguePublication(s,catalogue.source):null;
     const versions=territorial?[...new Set(editions.map(e=>e[2]))]:all.includes(x.scope)?[x.scope]:all;
-    records.push({name:'E-catalogue',label:x.name,versions,stage:pilot?'Aperçu de recette':x.state||'En préparation',
-      planned:pilot?'2027-01-18':'',observed:pilot?'2027-01-20':'',
+    records.push({name:'E-catalogue',label:x.name,versions,stage:publication?'Aperçu de recette':x.state||'En préparation',
+      planned:publication?.planned||'',observed:publication?.observed||'',
       url:v=>territorial?route('flux',{...p,vue:'editions',assortiment:v}):route('production',{id:x.id})});
   }
   for(const f of s.flows){
@@ -67,9 +68,9 @@ function badge(record,version,duplicate,versionName){
     (duplicate?'<strong>'+esc(record.label)+'</strong>':'')+'<span class="flow-state tone-'+statusTone(record.stage)+'">'+esc(record.stage)+'</span>'+
     (record.observed?'<time datetime="'+esc(record.observed)+'">'+french(record.observed)+'</time>':'')+'</span></a>';
 }
-export function flowBoard(s,q,editions){
-  const p=boardParams(q),records=entries(s,editions,p),configured=displayVersions(s), named=usesBricoVersions(s);
-  const names=[...new Set([...(s.op.id===bricoId?['E-catalogue','Bonial','Tiendeo']:[]),...records.map(c=>c.name)])];
+export function flowBoard(s,q,editions,catalogue){
+  const p=boardParams(q),records=entries(s,editions,p,catalogue),configured=displayVersions(s);
+  const names=[...new Set([...(catalogue?.source.destinations||[]),...records.map(c=>c.name)])];
   const states=[...new Set(records.map(c=>c.stage))];
   if(names.length)states.push('Non prévu');
   const columns=p.destination?names.filter(name=>name===p.destination):names;
@@ -89,7 +90,7 @@ export function flowBoard(s,q,editions){
     rows.push({version,cells,matching});
   }
   const sort=p.tri||'version',byName=sort.replace(/^-/,'')==='nom';
-  const order = version => byName ? version.name : named ? versions.indexOf(version) : version.id;
+  const order = version => byName ? version.name : versions.indexOf(version);
   rows.sort((a,b)=>String(order(a.version)).localeCompare(String(order(b.version)),'fr',{numeric:true})*(sort.startsWith('-')?-1:1));
   const sortable=(key,title)=>'<th scope="col"'+(sort.replace(/^-/,'')===key?' aria-sort="'+(sort.startsWith('-')?'descending':'ascending')+'"':'')+'><a href="'+esc(route('flux',{...p,tri:sort===key?'-'+key:key}))+'">'+title+' <span aria-hidden="true">'+(sort===key?'↑':sort==='-'+key?'↓':'↕')+'</span></a></th>';
   const activeFilters=Object.keys(p).filter(k=>!['tri','recherche'].includes(k)).length;
@@ -103,13 +104,13 @@ export function flowBoard(s,q,editions){
   const head='<thead><tr>'+sortable('version','Version')+sortable('nom','Assortiment')+'<th scope="col">Validité</th><th scope="col">Publication prévue</th>'+
     columns.map(name=>{
       const label=partnerMarks.has(name)?destinationMark(name)+esc(name):esc(name);
-      const target=name==='E-catalogue'&&s.op.id===bricoId&&editions.length&&s.supports.some(x=>x.id==='bd-ecatalogue');
+      const target=name==='E-catalogue'&&editions.length>0;
       return '<th scope="col" class="flow-head">'+(target?'<a class="flow-destination" href="'+esc(route('flux',{...p,vue:'editions'}))+
         '" title="Toutes les éditions E-catalogue">'+label+'</a>':'<span class="flow-destination">'+label+'</span>')+'</th>';
     }).join('')+'</tr></thead>';
   const body=rows.map(({version:v,cells,matching})=>{
     const planned=[...new Set(matching.flat().map(c=>c.planned).filter(Boolean))].sort();
-    return '<tr><th scope="row"><span class="version-code">'+esc(v.id==='sans-version'?'—':versionLabel(s,v.id))+'</span></th><td class="assortment"><strong>'+esc(named && v.desc?v.desc:v.name)+'</strong>'+
+    return '<tr><th scope="row"><span class="version-code">'+esc(v.id==='sans-version'?'—':versionLabel(s,v.id))+'</span></th><td class="assortment"><strong>'+esc(v.desc||v.name)+'</strong>'+
       (v.count!==null?'<small>'+v.count+' offre'+(v.count===1?'':'s')+'</small>':'')+'</td><td data-label="Validité"><span class="flow-period"><span>'+french(s.op.start)+'</span><span>'+french(s.op.end)+'</span></span></td><td data-label="Publication prévue">'+(planned.length?planned.map(french).join('<br>'):'—')+'</td>'+
       columns.map((name,i)=>'<td data-label="'+esc(name)+'" class="flow-cell">'+(matching[i].length?matching[i].map(c=>badge(c,v.id,matching[i].length>1,versionLabel(s,v.id))).join(''):!cells[i].length?'<span class="flow-off">'+destinationMark(name)+'Non prévu</span>':'<span class="flow-muted">Hors filtre</span>')+'</td>').join('')+'</tr>';
   }).join('');

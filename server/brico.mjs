@@ -28,10 +28,10 @@ export function displayVersions(s) {
 }
 export function versionLabel(s, id) {
   const version = s.config.versions.find(v => v.id === id);
-  return usesBricoVersions(s) && version ? version.name : id;
+  return version?.name || id;
 }
 export function versionOptions(s) {
-  return displayVersions(s).map(v => [v.id, usesBricoVersions(s) ? v.name : v.id + ' · ' + v.name]);
+  return displayVersions(s).map(v => [v.id, v.name || v.id]);
 }
 const references = [
   ["bd-01","SUSPENSION ZÉLIE",39.99,2,"Forme conique en métal filaire peint et cannage. Pavillon en métal assorti. Coloris noir. Ø40 cm. H. 8,5 cm Fonctionne avec une ampoule de type E27, non fournie"],

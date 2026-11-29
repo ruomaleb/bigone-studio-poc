@@ -149,7 +149,7 @@ const composition = k => Object.entries(k.parts).map(([id, n]) => {
   const s = data.items.find(x => x.id === id);
   return s && n > 0 ? n + ' × ' + s.name : null
 }).filter(Boolean).join(' + ') || 'Composition à définir';
-const nameVersion = v => core.namedVersions ? v.name : v.id + ' · ' + v.name;
+const nameVersion = v => v.name || v.id;
 const verOpts = () => data.versions.map(v => [v.id, nameVersion(v)]);
 const modeBtn = (id, label) => '<button class="' + (mode === id ? 'chosen' : '') + '" aria-pressed="' + (mode === id) + '" data-action="mode:' + id + '">' + esc(
   label) + '</button>';
@@ -179,7 +179,7 @@ function groupEditor() {
   const version = fld('Version proposée', '<select id="group-version">' + data.versions.map(v => opt(v.id, nameVersion(v), draft.version)).join(
     '') + '</select>');
   const items = chosenOffers();
-  const assortment = '<div class="assort"><strong>' + (core.namedVersions ? 'Assortiment · ' + esc(V(draft.version).name) : 'Assortiment de ' + esc(draft.version)) + ' · ' + items.length + ' référence' + (items.length > 1 ? 's' :
+  const assortment = '<div class="assort"><strong>' + ('Assortiment · ' + esc(V(draft.version).name)) + ' · ' + items.length + ' référence' + (items.length > 1 ? 's' :
       '') + '</strong><p>' + esc(items.map(p => p.name).join(' · ') || 'Associez des produits à cette version dans le PIM.') +
     '</p><a target="_parent" href="' + esc(core.pimLink(draft.version)) + '">Consulter cette version dans le PIM</a></div>';
   const facets = Object.entries(axes).map(([key, label]) => {
@@ -282,7 +282,7 @@ function offer() {
 function entry() {
   const reply = R();
   const version = V(reply.v || data.assigned[store]);
-  const preview = v => core.consultVersion ? btn('Consulter '+(core.namedVersions ? v.name.toLocaleLowerCase('fr') : v.id),'consult:'+v.id) + (consultedVersion===v.id ? assortment(v.id) : '') : assortment(v.id);
+  const preview = v => core.consultVersion ? btn('Consulter '+nameVersion(v).toLocaleLowerCase('fr'),'consult:'+v.id) + (consultedVersion===v.id ? assortment(v.id) : '') : assortment(v.id);
   const versionCard = '<div class="tile">' + tag(version.id) + ' <b>' + esc(version.name) +
     '</b><span>' + esc(version.desc) + '</span>' + (version.id ? preview(version) : '') + '</div>';
   const choices = data.localVersion && (yes() || core.consultVersion) ? '<div class="threecol">' + data.versions.map(v =>

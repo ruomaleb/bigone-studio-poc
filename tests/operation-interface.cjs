@@ -54,6 +54,32 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       const operation=new URL(p.url()).searchParams.get('op');
       assert(operation && operation!=='bd-2704-deco');
       assert.equal(records.get(operation).data.scenario,'brico-demo');
+      const cards = page=>page.locator('#content > .sheet h2').allTextContents();
+      assert.deepEqual(await cards(p),['Informations','Catalogue de référence','À préparer','Engagement du réseau']);
+      const reference=await c.newPage();
+      try {
+        for(const sample of ['bd-2704-deco','u-2649-pbs']) {
+          await reference.goto(rootUrl+'operation/?op='+sample+'#informations');
+          await reference.getByRole('heading',{name:'Catalogue de référence',exact:true}).waitFor();
+          assert.deepEqual(await cards(reference),await cards(p));
+        }
+        await reference.goto(rootUrl+'operation/?op=bd-2704-deco&parcours=production#informations');
+        await reference.getByRole('heading',{name:'Catalogue de référence',exact:true}).waitFor();
+        assert.deepEqual(await cards(reference),await cards(p));
+        const archivedId='qa-studio-archive';
+        records.set(archivedId,{col:'operations',id:archivedId,data:{nom:'Dossier clôturé de recette',debut:'2027-01-19',fin:'2027-02-01',cloture:true}});
+        await reference.goto(rootUrl+'#preparation--'+archivedId+'--cadrage');
+        await reference.waitForURL(/mode=archive/,{waitUntil:'domcontentloaded'});
+        await reference.getByRole('button',{name:'Utiliser mon accès Studio'}).click();
+        await reference.getByRole('heading',{name:'Dossier clôturé de recette',exact:true}).waitFor();
+        assert.deepEqual(await cards(reference),await cards(p));
+        assert(await reference.getByText('Dossier clôturé',{exact:true}).isVisible());
+        assert(await reference.locator('#operation-settings').isHidden());
+        assert.equal(await reference.getByRole('button',{name:'Modifier',exact:true}).count(),0);
+        records.delete(archivedId);
+      } finally {
+        await reference.close();
+      }
       await p.getByRole('link',{name:'Participants',exact:true}).click();
       await p.getByRole('heading',{name:'Versions de l’offre'}).waitFor();
       for (const [label,count] of [['Version restreinte',4],['Version classique',17],['Version large',21]]) {
@@ -287,7 +313,7 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
     await p.goto(url+'?op=u-2649-pbs#flux');
     await p.locator('.flow-board').waitFor();
     assert.equal(await p.locator('.flow-head').allTextContents().then(cols=>cols.join()),'Bonial,Tiendeo');
-    await p.getByRole('link',{name:/Tiendeo.*V2/}).click();
+    await p.getByRole('link',{name:/Tiendeo.*Sélection festive/}).click();
     await p.getByRole('heading',{name:'Tiendeo'}).waitFor();
     await p.goto(url+'?op=bd-2704-deco#participants?filtre=confirmed');
     await p.getByRole('heading',{name:'Participants',exact:true}).waitFor();
@@ -510,6 +536,7 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       name: 'Fermer l’assistant'
     }).click();
     await p.goto(url + '?op=u-2649-pbs#participants?filtre=heritage');
+    await p.locator('tbody tr').first().waitFor();
     assert.equal(await p.locator('tbody tr').count(), 25);
     await p.goto(url + '?op=u-2649-pbs#produits?id=s49-08');
     await p.getByRole('button',{name:'Modifier le produit'}).click();
@@ -671,7 +698,7 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
     assert.match(await chooseFlux.getAttribute('href'),/mode=partage.*#flux/);
     assert.equal(await p.locator('.flow-cell').count(),0);
     assert(reads.every(r=>r.cols==='eq.operations'));
-    await p.goto(rootUrl+'#contenus--produits?vue=liste');
+    await p.goto(rootUrl+'?classique=1#contenus--produits?vue=liste');
     await p.getByRole('heading',{name:'Choisir une opération'}).waitFor();
     assert.equal(await p.locator('[data-product-id]').count(),0);
     assert(reads.length && reads.every(r=>r.cols==='eq.operations'));
@@ -710,10 +737,10 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await p.setViewportSize({width:1850,height:914});
     assert.equal(await p.locator('.operation-choices a').count(),1);
-    await p.goto(url+'#produits?id=bd-18');await p.getByRole('heading',{name:'Choisir une opération'}).waitFor();
+    await p.goto(url+'?mode=essai#produits?id=bd-18');await p.getByRole('heading',{name:'Choisir une opération'}).waitFor();
     assert.equal(await p.locator('#product-dialog[open]').count(),0);
     await p.getByRole('link',{name:/^Brico-déco/}).click();await p.locator('#product-dialog[open]').waitFor();
-    await p.goto(rootUrl+'#contenus--produits?vue=liste&op=bd-2704-deco');
+    await p.goto(rootUrl+'?classique=1#contenus--produits?vue=liste&op=bd-2704-deco');
     console.log('PASS sélection obligatoire, liens directs, conservation entre rubriques, changement de dossier et isolation S49 / Brico-déco');
     await p.goto(url+'?op=bd-2704-deco&parcours=production#participants');
     await operationToggle.waitFor();
@@ -737,7 +764,7 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
     await operationPicker.getByRole('link',{name:'Brico-déco'}).click();
     await p.waitForURL(/op=bd-2704-deco#participants$/);
     await p.setViewportSize({width:1850,height:914});
-    await p.goto(rootUrl+'#contenus--produits?vue=liste&op=bd-2704-deco');
+    await p.goto(rootUrl+'?classique=1#contenus--produits?vue=liste&op=bd-2704-deco');
     console.log('PASS sélecteur d’opération dans le menu de gauche, accès clavier et mobile, conservation de Participants');
     const record=p.locator('#product-dialog');
     await p.getByRole('link',{name:'AMPOULE LED ÉDITION FANTASTIC COLORS',exact:true}).click();
