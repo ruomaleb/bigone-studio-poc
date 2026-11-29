@@ -22,6 +22,7 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
     const catalogFetch = global.fetch;
     env.CATALOG = 'https://catalogue-test.invalid';
     const records = new Map();
+    await c.route('**/rest/v1/docs?**',route=>route.fulfill({json:[...records.values()]}));
     global.fetch = async (url, options) => {
       if (!String(url).startsWith(env.CATALOG)) return catalogFetch(url,options);
       const address = new URL(url);
@@ -76,7 +77,7 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       await p.getByRole('button',{name:'Charger les réponses de démonstration'}).click();
       await p.waitForURL(/filtre=engagements/);
       assert.equal(await p.locator('#content tbody tr').count(),6);
-      const choices=['Version classique','1 500','2 × Kit entrée magasin','Display + réseaux sociaux'];
+      const choices=['Version classique','1 500','2 × Kit A','CRM'];
       assert.deepEqual((await firstRow.getByRole('cell').allTextContents()).slice(2,6),choices);
       const storeName=await firstRow.getByRole('link').innerText();
       await firstRow.getByRole('link').click();
@@ -84,6 +85,17 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       await details.getByRole('heading',{name:storeName,exact:true}).waitFor();
       for (const choice of choices) assert.equal(await details.getByText(choice,{exact:true}).count(),choice==='Version classique'?2:1);
       assert.equal(await details.getByText('Versions consultées',{exact:true}).count(),0);
+      await p.goto(rootUrl+'#contenus--produits');
+      const choice=p.getByRole('link',{name:/^Brico-déco · Recette/});
+      assert.match(await choice.getAttribute('href'),new RegExp('op='+operation+'&mode=partage#produits$'));
+      await choice.click();
+      await p.waitForURL(new RegExp('op='+operation+'&mode=partage#produits$'),{waitUntil:'domcontentloaded'});
+      await p.getByText(/21 références distinctes/).waitFor();
+      await p.goto(rootUrl+'#contenus--assets?op='+operation);
+      await p.waitForURL(new RegExp('op='+operation+'&mode=partage#production$'),{waitUntil:'domcontentloaded'});
+      await p.getByRole('heading',{name:'Supports en production'}).waitFor();
+      await p.getByRole('link',{name:'Préparation',exact:true}).first().click();
+      await p.getByRole('link',{name:'Participants',exact:true}).click();
       await p.setViewportSize({width:390,height:844});
       assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await p.setViewportSize({width:1440,height:900});
@@ -244,6 +256,7 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
     await p.getByRole('link',{name:/E-catalogue.*Version classique/}).click();
     await p.getByRole('heading',{name:'Flux E-catalogue'}).waitFor();
     assert.deepEqual(await p.locator('tbody tr td:first-child').allTextContents(),['NT-V1-SUD','NT-V1-OUEST']);
+    assert.deepEqual(await p.locator('tbody tr td:nth-child(3)').allTextContents(),['Version classique','Version classique']);
     assert(!(await p.locator('#content').innerText()).includes('EC-001'));
     await p.getByRole('link',{name:'Ouvrir le support E-catalogue'}).click();
     await p.getByRole('link',{name:'Flux',exact:true}).click();

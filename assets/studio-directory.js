@@ -13,7 +13,10 @@ const StudioDirectory = (() => {
 
   function target(kind, operation, params, role) {
     const id = operation.id;
-    const destination = params.get('destination') || '';
+    const scenarioPage = role === 'responsable' && operation.scenario === 'brico-demo'
+      ? {produits:'produits', assets:'production', supports:'supports'}[kind]
+      : '';
+    const destination = params.get('destination') || scenarioPage || '';
     const page = destination.split('?')[0];
     if (['informations','participants','supports','configurer','produits','production','flux'].includes(page)) {
       const demo = ['bd-2704-deco','u-2649-pbs'].includes(id);

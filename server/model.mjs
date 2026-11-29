@@ -299,6 +299,32 @@ const demoChoices = [
   {v:'V2', copies:2200, counts:{vitrine:2}, digital:'mix'},
   {v:'V1', copies:950, counts:{rayon:2}, digital:'display'}
 ];
+const bricoKits = {
+  kit1:['Kit entrée magasin','Kit A'],
+  rayon:['Kit rayon','Kit B'],
+  vitrine:['Kit vitrine','Kit C']
+};
+const bricoDigitalKits = {
+  mix:['Display + réseaux sociaux',450,'CRM',0],
+  display:['Display',300,'CRM + 400 €',400],
+  social:['Réseaux sociaux sponsorisés',250,'CRM + 650 €',650]
+};
+function updateBricoChoices(s) {
+  for (const kit of s.config.kits) {
+    const labels = bricoKits[kit.id];
+    if (labels && kit.name === labels[0]) kit.name = labels[1];
+  }
+  for (const kit of s.config.digitalKits) {
+    const setup = bricoDigitalKits[kit.id];
+    if (!setup) continue;
+    const [oldName,oldBudget,name,budget] = setup;
+    if (kit.name !== oldName || kit.budget !== oldBudget) continue;
+    Object.assign(kit,{name,budget});
+    for (const reply of Object.values(s.replies)) {
+      if (reply.demo && reply.digital === kit.id && reply.budget === oldBudget) reply.budget = budget;
+    }
+  }
+}
 function bricoRecording(op) {
   const s = bricoExample();
   s.op = {...op, scenario:'brico-demo', objective:'Préparer et diffuser l’offre Brico-déco du réseau Nanotera.'};
@@ -307,6 +333,7 @@ function bricoRecording(op) {
     {id:'rayon',name:'Kit rayon',price:9,on:true,parts:{a1:1,stop:5}},
     {id:'vitrine',name:'Kit vitrine',price:24,on:true,parts:{a1:4,stop:5}}
   );
+  updateBricoChoices(s);
   delete s.targetGroups;
   s.stores = s.stores.slice(0, demoChoices.length).map((store, i) => ({
     ...store, status:'attente', rule:'free', assigned:demoChoices[i].v
@@ -344,6 +371,7 @@ function recordConsultation(s, store, version) {
 // Refresh demonstration defaults while preserving existing store IDs, replies and custom assignments.
 export function upgradeDemo(s) {
   if (usesBricoVersions(s)) updateBricoVersionNames(s);
+  if (isBricoDemo(s) && !s.op.closed) updateBricoChoices(s);
   if (s.op.id === bricoId) {
     enrichBrico(s);
     if(!s.op.closed&&!bricoBonial(s))s.flows.push(initialBonial(s.config.versions));
@@ -601,7 +629,7 @@ function normalize(s, t, raw, confirm) {
       const k = c.digitalKits.find(x => x.id === raw.digital) || c.digitalKits[0];
       r.digital = k.id;
       r.budget = raw.budget ?? k.budget;
-      required(money(r.budget, !confirm), 'Indiquez un budget positif.')
+      required(money(r.budget, !confirm || k.budget === 0), k.budget === 0 ? 'Indiquez un budget valide.' : 'Indiquez un budget positif.')
     }
     if (c.offer)
       for (const p of eligible(s, r.v)) {

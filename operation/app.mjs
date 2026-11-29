@@ -1,6 +1,6 @@
 import {bricoId,isBricoDemo,usesBricoVersions,versionLabel,versionOptions} from '../server/brico.mjs?v=20261128.8';
 import {pilotIntro,pilotParticipants,shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261128.8';
-import {monitor} from './monitor.mjs?v=20261128.8';
+import {monitor} from './monitor.mjs?v=20261129.2';
 import {editorController} from './editor.mjs?v=20261128.8';
 import {axes, matches, targetPlan, participantsOf, projectCatalog} from '../server/targeting.mjs';
 import {

@@ -43,14 +43,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="assets/visuels.js?v=2026-11-28.2"></script>
 <script src="assets/product-sheet.js?v=8"></script>
-<script src="assets/studio-directory.js?v=20261129.1"></script>
+<script src="assets/studio-directory.js?v=20261129.2"></script>
 <script src="assets/studio-navigation.js?v=20261129.1"></script>
 <script src="assets/list-filters.js?v=20261128.6"></script>
 <script>
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PUBLIC=true;
-const VERSION='2026-11-29.1';
+const VERSION='2026-11-29.2';
 const STATUTS=[['amonter','À monter'],['maquette','BAT en préparation'],['bat','BAT prêt à relire'],['corrections','Corrections'],['valide','Approuvé'],['livre','Remis']];
 const CHECKS=[['donnees','Prix et libellés conformes aux données'],['mentions','Mentions légales présentes'],['logos','Logos et signature'],['charte','Charte graphique respectée'],['fiche','Conforme à la fiche technique'],['comparaison','PDF de comparaison relu'],['natifs','Fichiers natifs déposés']];
 const RAYONS=['Fruits et légumes','Boucherie','Poissonnerie','Crèmerie','Épicerie salée','Épicerie sucrée','Vins et alcools','Entretien','Décoration de Noël','Jouets','Fêtes','Bricolage','Mode','High Tech','Frais','Épicerie'];
@@ -716,6 +716,7 @@ function dossierUrl(o,tab,context,revision){
  return url;
 }
 function dossierStudio(o,tab,context,revision){const url=dossierUrl(o,tab,context,revision);
+ if(o.cloture)return '';
  return '<div class="row" style="margin:0 0 14px"><a class="btn pri" href="'+esc(url)+'">Ouvrir le dossier avec Assistant</a>'+(o.id==='u-2649-pbs'?'<a class="btn" href="operation/?op=u-2649-pbs&amp;assistant=1">Essayer sur une copie de S49</a>':'')+'</div>';
 }
 function vPreparation(tab,context){const o=curOp();if(!o)return `<div class="hd"><div><p class="eyebrow">Préparation en amont</p><h1>Préparer une opération</h1><p class="sub">Définissez vos offres, supports et engagements magasins.</p></div><button class="btn pri" data-act="new-op">Créer une opération</button></div>${banner()}<section class="card">${vide('Aucun dossier pour le moment.')}</section>`;
@@ -820,12 +821,18 @@ function render(){
  if(productDialog.open){catalogNeedsRender=true;refreshProductDialog();return}
  catalogNeedsRender=false;
  const r=route(),o=curOp(),inOp=r.v==='preparation'||r.v==='production';
- if(PUBLIC&&status==='ok'&&o&&inOp&&!o.cloture&&!new URLSearchParams(location.search).has('classique')&&(ROLE==='responsable'||['bd-2704-deco','u-2649-pbs'].includes(o.id))&&!(r.v==='production'&&r.context)){
+ const classic=new URLSearchParams(location.search).has('classique');
+ if(PUBLIC&&status==='ok'&&o&&inOp&&!o.cloture&&!classic&&(ROLE==='responsable'||['bd-2704-deco','u-2649-pbs'].includes(o.id))&&!(r.v==='production'&&r.context)){
    location.replace(dossierUrl(o,r.v==='production'?'production':r.tab,r.v==='production'?r.tab:r.context,r.v==='production'?r.context:null));return
  }
  const dir=r.v==='contenus'?r.tab:r.v==='production'?'assets':r.v==='preparation'?(r.tab==='offres'?'produits':r.tab==='dispositif'?'supports':'operations'):null;
  const active=dir?directories[dir].nav:r.v==='accueil'?'pilotage':r.v;
  const scopedId=inOp?o?.id:r.v==='contenus'&&needsOperation(dir)?sorted().find(x=>suivi(x)&&x.id===directoryState().op)?.id:null;
+ const dossier=scopedId&&opById(scopedId);
+ if(r.v==='contenus'&&PUBLIC&&status==='ok'&&dossier?.scenario==='brico-demo'&&!dossier.cloture&&!classic&&ROLE==='responsable'){
+   const href=choiceTarget(dir,dossier);
+   if(href.startsWith('operation/')){location.replace(href);return}
+ }
  document.querySelectorAll('.global-nav a[data-v]').forEach(a=>{
    if(a.dataset.v==='produits'||a.dataset.v==='production')a.href=directoryLink(a.dataset.v==='produits'?'produits':'assets',scopedId);
    if(a.dataset.v===active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
@@ -833,7 +840,6 @@ function render(){
  const trail=r.v==='accueil'?'':`<nav class="breadcrumb" aria-label="Fil d’Ariane"><a href="#accueil">Studio</a><span aria-hidden="true">›</span>${inOp?`<a href="${directoryLink(dir,needsOperation(dir)?scopedId:null)}">${label}</a>`:`<span>${label}</span>`}</nav>`;
  $('#view').innerHTML=trail+VUES[r.v](r.tab,r.context)+`<footer class="app-footer"><span><strong>BigOne Studio</strong> · Nanotera</span><span>Version ${VERSION}</span></footer>`;
  const urls={pilotage:'#accueil',preparation:scopedId?lien('preparation',scopedId,'cadrage'):directoryLink('operations'),produits:directoryLink('produits',scopedId),production:directoryLink('assets',scopedId),administration:'#administration--magasins'};
- const dossier=scopedId&&opById(scopedId);
  const picker=dossier&&{
    title:dossier.nom,
    directory:directoryLink(dir),
