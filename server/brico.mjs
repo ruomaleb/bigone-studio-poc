@@ -62,3 +62,40 @@ export function bricoProducts() {
     versions: i < 17 ? ['V1','V2'] : ['V2','V3']
   }));
 }
+
+// Draft preparation briefs for the Brico-déco demonstration and recording template.
+export const bricoPreparationSupports = [
+  {id:'affiche-a1', name:'Affiche A1 · Vitrine', format:'594 × 841 mm · portrait', products:['bd-03','bd-01'],
+    note:'Accroche de l’opération, visuel principal et prix. Reprendre la période commerciale du dossier.'},
+  {id:'affiche-a2', name:'Affiche A2 · Tête de gondole', format:'420 × 594 mm · portrait', products:['bd-02','bd-03'],
+    note:'Mettre en avant la sélection luminaires, avec prix et référence lisibles à distance.'},
+  {id:'affiche-a3', name:'Affiche A3 · Rayon', format:'297 × 420 mm · portrait', products:['bd-06','bd-05'],
+    note:'Présenter la sélection miroirs et le repère de rayon.'},
+  {id:'cache-bord', name:'Cache-bord de rayon', format:'1 000 × 40 mm · bandeau', products:['bd-03'],
+    note:'Prévoir la lecture sur une bande étroite. Confirmer la longueur de tablette avant fabrication.'},
+  {id:'stop-rayon', name:'Stop-rayon', format:'150 × 150 mm · carré', products:['bd-03'],
+    note:'Une offre, un visuel et le prix. Confirmer la fixation avant fabrication.'},
+  {id:'akilux', name:'Panneau Akilux · Entrée magasin', format:'1 200 × 800 mm · paysage', products:['bd-01','bd-03'],
+    note:'Préparer l’affichage extérieur avec l’accroche et les dates. Confirmer le support et la fixation avec le magasin.'},
+  {id:'ecran-magasin', name:'Affichage digital · Écran magasin', format:'1 920 × 1 080 px · 16:9', digital:true, products:['bd-03','bd-01'],
+    note:'Composer une accroche et des prix lisibles à distance pour les écrans en magasin.'},
+  {id:'crm-carre', name:'Vignette CRM · Carrée', format:'600 × 600 px · 1:1', digital:true, products:['bd-03'],
+    note:'Vignette produit pour un bloc éditorial du CRM. Prévoir un lien vers l’offre.'},
+  {id:'crm-paysage', name:'Vignette CRM · Paysage', format:'1 200 × 628 px · paysage', digital:true, products:['bd-02','bd-06'],
+    note:'Visuel d’en-tête CRM. Garder l’accroche lisible sur mobile.'},
+  {id:'iab-300x250', name:'Bannière IAB · 300 × 250', format:'300 × 250 px · rectangle', digital:true, products:['bd-03'],
+    note:'Mettre en avant une offre et un appel à consulter l’opération.'},
+  {id:'iab-728x90', name:'Bannière IAB · 728 × 90', format:'728 × 90 px · horizontal', digital:true, products:['bd-01'],
+    note:'Accroche courte, produit et appel à l’action sur une ligne.'},
+  {id:'iab-160x600', name:'Bannière IAB · 160 × 600', format:'160 × 600 px · vertical', digital:true, products:['bd-02'],
+    note:'Répartir le visuel et le texte sur la hauteur en conservant les marges latérales.'},
+  {id:'iab-300x600', name:'Bannière IAB · 300 × 600', format:'300 × 600 px · vertical', digital:true, products:['bd-03','bd-06'],
+    note:'Préparer une composition verticale avec un produit principal et une offre complémentaire.'},
+  {id:'iab-320x50', name:'Bannière IAB · 320 × 50', format:'320 × 50 px · mobile', digital:true, products:['bd-03'],
+    note:'Privilégier le nom de l’opération et un appel à l’action lisible en petit format.'},
+  {id:'story', name:'Story · Réseaux sociaux', format:'1 080 × 1 920 px · 9:16', digital:true, products:['bd-03','bd-01'],
+    note:'Déclinaison verticale. Garder le prix et l’accroche à distance des commandes de l’application.'},
+  {id:'carrousel', name:'Carrousel · Réseaux sociaux', format:'1 080 × 1 080 px · 4 cartes', digital:true, pages:4,
+    products:['bd-03','bd-01','bd-02','bd-06'],
+    note:'Une référence par carte. Introduire l’opération sur la première carte et inviter à consulter le catalogue sur la dernière.'}
+];

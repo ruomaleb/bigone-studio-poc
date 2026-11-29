@@ -80,6 +80,14 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       } finally {
         await reference.close();
       }
+      await p.locator('#rail-links a[href="#supports"]').click();
+      const carousel=p.getByRole('row').filter({hasText:'Carrousel · Réseaux sociaux'});
+      await carousel.waitFor();
+      assert.equal(await p.locator('#content tbody tr').count(),17);
+      await carousel.getByRole('link',{name:'Voir le dispositif',exact:true}).click();
+      assert.equal(await p.getByLabel('Format attendu',{exact:true}).inputValue(),'1 080 × 1 080 px · 4 cartes');
+      await p.locator('#support').getByText('Offres utilisées',{exact:true}).waitFor();
+      assert.equal(await p.locator('#support input[name="products"]:checked').count(),4);
       await p.getByRole('link',{name:'Participants',exact:true}).click();
       await p.getByRole('heading',{name:'Versions de l’offre'}).waitFor();
       for (const [label,count] of [['Version restreinte',4],['Version classique',17],['Version large',21]]) {
@@ -136,7 +144,7 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       await record.getByText('1 pièce',{exact:true}).waitFor();
       await record.getByRole('button',{name:'Fermer la fiche produit'}).click();
       await p.getByRole('navigation',{name:'Espaces Studio'}).getByRole('link',{name:'Production'}).click();
-      await p.getByRole('link',{name:'Chemin de fer',exact:true}).click();
+      await p.getByRole('row').filter({hasText:'E-catalogue Brico-déco'}).getByRole('link',{name:'Chemin de fer',exact:true}).click();
       await p.getByRole('link',{name:/^Page 2/}).click();
       const gaia=p.locator('.ed-paper [data-block="bd-03"]');
       assert.equal(await gaia.count(),0);
