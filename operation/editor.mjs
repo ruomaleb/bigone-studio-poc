@@ -1,27 +1,19 @@
+import {sourceCatalogue,productFamily,isDigitalCatalogue} from '../server/catalogue.mjs?v=20261129.3';
 import {mountProof} from './proof-file.mjs';
-import {compose,proof,photo,visuals,isCatalogue} from '../server/edition.mjs';
-import {esc,euros,link,route,priorityNames} from './views.mjs?v=20261128.8';
+import {compose,proof,photo,visuals} from '../server/edition.mjs?v=20261129.3';
+import {esc,euros,link,route,priorityNames} from './views.mjs?v=20261129.3';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const round=v=>Math.round(v*100)/100;
-const paperImage=n=>'../assets/brico-deco/page-'+n+'.webp';
 const action=(name,label,attrs='')=>'<button type="button" class="ed-btn" data-ed="'+name+'" '+attrs+'>'+esc(label)+'</button>';
 const option=(v,label,active)=>'<option value="'+esc(v)+'" '+(String(v)===String(active)?'selected':'')+'>'+esc(label)+'</option>';
 const field=(label,html)=>'<label class="ed-field">'+esc(label)+html+'</label>';
 const rect=b=>'left:'+b.x+'%;top:'+b.y+'%;width:'+b.w+'%;height:'+b.h+'%';
-const names=['Couverture','Luminaires et miroir','Suspensions et spots','Esprit nature','Luminaires et LED','Dos de couverture'];
 const time=t=>new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const norm=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-function department(s,p){
-  if(s.op.id!=='bd-2704-deco'||p.rayon!=='Bricolage')return p.rayon||'Sans rayon';
-  const name=norm(p.name);
-  if(name.includes('miroir'))return 'Miroirs';
-  if(name.includes('ampoule'))return 'Ampoules LED';
-  return 'Luminaires';
-}
-function pageLabel(known,i){return known && i<=6 ? names[i-1] : 'Page '+i;}
-function visual(plan,n,selected,mini=false,editable=false) {
-  const art=plan.mode==='catalogue' || (plan.covers && [1,6].includes(n));
+function pageLabel(source,i){return source?.pages?.[i-1]?.label || 'Page '+i;}
+function visual(plan,source,n,selected,mini=false,editable=false) {
+  const art=(plan.mode==='catalogue' || (plan.coverPages||source?.coverPages||[]).includes(n)) && source?.pages?.[n-1]?.image;
   const blocks=plan.blocks.filter(b=>b.page===n);
   if(plan.mode==='file')return mini?'<span class="ed-file-mini">BAT</span>':'<div class="ed-file-layer">Chargement du fichier…</div>';
   const contents=blocks.map(b=>{
@@ -30,7 +22,7 @@ function visual(plan,n,selected,mini=false,editable=false) {
       (b.kind==='image'?'<img draggable="false" src="'+esc(b.image)+'" alt="'+esc(b.name)+'">':b.kind==='text'?'<strong>'+esc(b.name)+'</strong>':(b.image?'<img draggable="false" src="'+esc(b.image)+'" alt="">':'')+'<b>'+esc(b.name)+'</b><em>'+esc(euros(b.price))+'</em>')+
       (picked?'<span class="ed-grip" title="Redimensionner le bloc"></span>':'')+'</div>';
   }).join('');
-  return (art?'<img class="ed-art" draggable="false" src="'+paperImage(n)+'" alt="'+(mini?'':'Catalogue Brico-déco, page '+n)+'">':'')+contents;
+  return (art?'<img class="ed-art" draggable="false" src="'+esc(art)+'" alt="'+(mini?'':esc(pageLabel(source,n)))+'">':'')+contents;
 }
 export function editorController({context,save,api,notify,render}) {
   let selection='', filter='',rayon='',available=false,category='',bank='products', note='',reply='',author='',anchor=null,activeThread='',filterNotes='all',busy=false,drag=null,last='',invite='',draftId='',replyId='',zoom=1;
@@ -51,15 +43,15 @@ export function editorController({context,save,api,notify,render}) {
     if(v.mode==='fer'){
       const eligible=s.products.filter(p=>!x.scope||x.scope==='Toutes'||p.versions.includes(x.scope));
       const depts=[...new Set(eligible.map(p=>p.rayon||'Sans rayon'))].sort();
-      const families=[...new Set(eligible.filter(p=>!rayon||p.rayon===rayon).map(p=>department(s,p)))].sort();
+      const families=[...new Set(eligible.filter(p=>!rayon||p.rayon===rayon).map(p=>productFamily(s,p)))].sort();
       const selected=plan.blocks.find(b=>b.id===selection&&b.page===page);
-      const products=eligible.filter(p=>(!rayon||(p.rayon||'Sans rayon')===rayon)&&(!category||department(s,p)===category)&&(bank==='images'||!available||!x.products.includes(p.id))&&norm([p.name,p.ref,p.id,p.rayon].join(' ')).includes(norm(filter)));
+      const products=eligible.filter(p=>(!rayon||(p.rayon||'Sans rayon')===rayon)&&(!category||productFamily(s,p)===category)&&(bank==='images'||!available||!x.products.includes(p.id))&&norm([p.name,p.ref,p.id,p.rayon].join(' ')).includes(norm(filter)));
       const rank = {star:0,top:1,standard:2};
       products.sort((a,b) => (rank[a.priority]??2)-(rank[b.priority]??2));
       const assets=[],seen=new Set();
       for(const p of products)visuals(s,p).forEach((a,i)=>{if(!seen.has(a.url)){seen.add(a.url);assets.push({...a,product:p.id,index:i});}});
       return '<h3>Chutier</h3><div class="ed-bank-switch">'+[['products','Produits'],['images','Visuels']].map(([k,l])=>action('bank',l,'aria-pressed="'+(bank===k)+'" data-bank="'+k+'"')).join('')+'</div>'+field('Rayon','<select data-filter="rayon">'+option('','Tous les rayons',rayon)+depts.map(d=>option(d,d,rayon)).join('')+'</select>')+
-        (isCatalogue(s,x)?field('Famille','<select data-filter="category">'+option('','Toutes les familles',category)+families.map(d=>option(d,d,category)).join('')+'</select>'):'')+
+        field('Famille','<select data-filter="category">'+option('','Toutes les familles',category)+families.map(d=>option(d,d,category)).join('')+'</select>')+
         field('Rechercher un produit','<input type="search" data-filter="search" value="'+esc(filter)+'" placeholder="Nom ou référence">')+
         (bank==='images'?'<div class="ed-count">'+assets.length+' visuels</div><div class="ed-bin">'+assets.map(a=>'<div class="ed-item" draggable="'+!locked+'" data-from="'+esc(a.product)+'" data-index="'+a.index+'"><img draggable="false" src="'+esc(a.url)+'" alt=""><div><b>'+esc(a.label)+'</b></div>'+(locked?'':action('image','+','data-product="'+esc(a.product)+'" data-index="'+a.index+'" aria-label="Placer le visuel '+esc(a.label)+'"'))+'</div>').join('')+'</div>':
         '<label class="ed-check"><input type="checkbox" data-filter="free" '+(available?'checked':'')+'> Non placés uniquement</label><div class="ed-count">'+products.length+' produit'+(products.length>1?'s':'')+'</div>'+
@@ -94,8 +86,8 @@ export function editorController({context,save,api,notify,render}) {
       const rayons=[...new Set(s.products.filter(p=>ids.has(p.id)).map(p=>p.rayon||'Sans rayon'))];
       rayon=rayons.length===1?rayons[0]:'';category='';filter='';
     }selection='';note='';reply='';anchor=null;activeThread='';invite='';draftId='';replyId='';last=id;}
-    const known=isCatalogue(s,x), editing=mode==='fer', preview=mode==='apercu';
-    const modes=[['fer','Chemin de fer'],...(/^e-catalogue\b/i.test(x.name)||preview?[['apercu','Aperçu E-catalogue']]:[]),['bat','BAT collaboratif']];
+    const source=sourceCatalogue(s,x), editing=mode==='fer', preview=mode==='apercu';
+    const modes=[['fer','Chemin de fer'],...(isDigitalCatalogue(x)||preview?[['apercu','Aperçu E-catalogue']]:[]),['bat','BAT collaboratif']];
     const revisions=[...new Set([x.revision,...(x.proofs||[]).map(p=>p.revision)])].sort((a,b)=>b-a);
     const threads=(x.comments||[]).filter(c=>c.revision===rev);
     const pins=editing||preview?'':threads.filter(c=>c.page===page).map(c=>'<button class="ed-pin '+(c.resolved?'resolved ':'')+(activeThread===c.id?'active':'')+'" style="left:'+c.x+'%;top:'+c.y+'%" data-ed="focus" data-id="'+esc(c.id)+'" aria-label="Commentaire '+((x.comments||[]).indexOf(c)+1)+'">'+((x.comments||[]).indexOf(c)+1)+'</button>').join('');
@@ -104,15 +96,15 @@ export function editorController({context,save,api,notify,render}) {
       (!reviewer?link(route('production',{id:x.id,page}),'← Dossier du support','quiet'):'<small>Accès relecteur</small>')+
       '<h1>'+esc(x.name)+'</h1><p>'+esc(s.op.title)+' · '+plan.pages+' page'+(plan.pages>1?'s':'')+' · '+esc(x.state)+(editing&&x.layoutDirty?' · Mise en page modifiée':'')+'</p></div><div class="ed-tools">'+
       StudioNavigation.focusButton()+(!reviewer?'<nav aria-label="Modes du support">'+modes.map(([m,l])=>'<a href="'+esc(url(v,m,page))+'" '+(m===mode?'aria-current="page"':'')+'>'+l+'</a>').join('')+'</nav>':'')+
-      (editing&&!locked?action('submit','Transmettre au BAT'):!editing&&!preview&&!reviewer?action('invite','Inviter un relecteur'):'')+(!editing&&!preview&&!reviewer&&!locked&&x.state==='En revue'?['En corrections','Validé'].map((step,i)=>'<button type="button" class="ed-btn" data-do="decision" data-id="'+esc(x.id+'|'+step)+'">'+(i?'Valider le BAT':'Demander des corrections')+'</button>').join(''):'')+'</div></header>'+
+      (editing&&!locked?action('submit','Transmettre au BAT'):!editing&&!preview&&!reviewer&&!s.op.closed?action('invite','Inviter un relecteur'):'')+(!editing&&!preview&&!reviewer&&!locked&&x.state==='En revue'?['En corrections','Validé'].map((step,i)=>'<button type="button" class="ed-btn" data-do="decision" data-id="'+esc(x.id+'|'+step)+'">'+(i?'Valider le BAT':'Demander des corrections')+'</button>').join(''):'')+'</div></header>'+
       (invite?'<div class="ed-share">'+field('Lien de relecture de ce support','<input readonly data-invite value="'+esc(invite)+'">')+action('copy','Copier le lien')+'</div>':'')+
-      '<div class="ed-desk'+(preview?' ed-preview':'')+'"><aside class="ed-pages"><h3>Pages</h3><nav aria-label="Pages du support">'+Array.from({length:plan.pages},(_,i)=>{const n=i+1;return '<a class="ed-thumb" href="'+esc(url(v,mode,n,editing?null:rev))+'" '+(n===page?'aria-current="page"':'')+' aria-label="Page '+n+' · '+esc(pageLabel(known,n))+'"><span class="ed-mini" aria-hidden="true">'+visual(plan,n,'',true)+'</span><b>'+String(n).padStart(2,'0')+'</b><small>'+esc(pageLabel(known,n))+'</small>'+(mode==='bat'&&threads.some(c=>c.page===n&&!c.resolved)?'<span class="ed-note-count">'+threads.filter(c=>c.page===n&&!c.resolved).length+' à corriger</span>':'')+'</a>'}).join('')+'</nav>'+(editing&&!locked?action('page','Ajouter une page'):'')+'</aside>'+
-      '<section class="ed-stage"><div class="ed-stagebar"><strong>Page '+page+' <small>/ '+plan.pages+'</small></strong><span>'+esc(pageLabel(known,page))+'</span>'+
+      '<div class="ed-desk'+(preview?' ed-preview':'')+'"><aside class="ed-pages"><h3>Pages</h3><nav aria-label="Pages du support">'+Array.from({length:plan.pages},(_,i)=>{const n=i+1;return '<a class="ed-thumb" href="'+esc(url(v,mode,n,editing?null:rev))+'" '+(n===page?'aria-current="page"':'')+' aria-label="Page '+n+' · '+esc(pageLabel(source,n))+'"><span class="ed-mini" aria-hidden="true">'+visual(plan,source,n,'',true)+'</span><b>'+String(n).padStart(2,'0')+'</b><small>'+esc(pageLabel(source,n))+'</small>'+(mode==='bat'&&threads.some(c=>c.page===n&&!c.resolved)?'<span class="ed-note-count">'+threads.filter(c=>c.page===n&&!c.resolved).length+' à corriger</span>':'')+'</a>'}).join('')+'</nav>'+(editing&&!locked?action('page','Ajouter une page'):'')+'</aside>'+
+      '<section class="ed-stage"><div class="ed-stagebar"><strong>Page '+page+' <small>/ '+plan.pages+'</small></strong><span>'+esc(pageLabel(source,page))+'</span>'+
       (mode==='bat'?'<select aria-label="Révision du BAT" data-filter="revision">'+revisions.map(r=>option(r,'BAT R'+r,rev)).join('')+'</select>':'')+'<div class="ed-zoom">'+action('zoom-out','−','aria-label="Réduire le zoom"')+action('fit',Math.round(zoom*100)+' %','aria-label="Ajuster à la page"')+action('zoom-in','+','aria-label="Agrandir le zoom"')+'</div></div>'+
-      '<div class="ed-board" style="--ed-zoom:'+zoom+'"><div class="ed-paper '+(editing?'editing':preview?'previewing':'reviewing')+'" aria-label="Page de travail '+page+'" tabindex="0">'+visual(plan,page,editing?selection:'',false,editing&&!locked)+pins+
+      '<div class="ed-board" style="--ed-zoom:'+zoom+'"><div class="ed-paper '+(editing?'editing':preview?'previewing':'reviewing')+'" aria-label="Page de travail '+page+'" tabindex="0">'+visual(plan,source,page,editing?selection:'',false,editing&&!locked)+pins+
       (anchor&&mode==='bat'?'<span class="ed-pin draft" style="left:'+anchor.x+'%;top:'+anchor.y+'%">+</span>':'')+'</div></div>'+
       '<footer>'+ (editing?'Glissez un produit sur la page. Sélectionnez un bloc pour le déplacer ou le redimensionner.':preview?'Aperçu de la composition':esc(sourceLabel)+' · '+(locked?'Consultation':'Cliquez sur la page pour ancrer une correction.'))+
-      (plan.mode==='file'&&plan.file?' <a target="_blank" rel="noopener" href="'+esc(plan.file)+'">Ouvrir le fichier ↗</a>':'')+(known&&page<=6?' <a href="../assets/brico-deco/catalogue.pdf#page='+page+'" target="_blank" rel="noopener">PDF source ↗</a>':'')+'</footer></section>'+
+      (plan.mode==='file'&&plan.file?' <a target="_blank" rel="noopener" href="'+esc(plan.file)+'">Ouvrir le fichier ↗</a>':'')+(source?.pdf&&source.pages?.[page-1]?' <a href="'+esc(source.pdf)+'#page='+page+'" target="_blank" rel="noopener">PDF source ↗</a>':'')+'</footer></section>'+
       (preview?'':'<aside class="ed-side">'+panel(v)+'</aside>')+'</div></section>';
   }
   function mounted(v){

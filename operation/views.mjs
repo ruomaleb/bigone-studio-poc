@@ -1,4 +1,6 @@
-import {bricoId, isBricoDemo, catalogueId, missingBonialUnit, displayVersions, versionLabel, versionOptions} from '../server/brico.mjs?v=20261128.8';
+import {kitDemand,kitOptions} from '../server/kit.mjs?v=20261129.3';
+import {operationCatalogue,sourceCatalogue} from '../server/catalogue.mjs?v=20261129.3';
+import {isBricoDemo, missingBonialUnit, displayVersions, versionLabel, versionOptions} from '../server/brico.mjs?v=20261129.3';
 import {participantsOf} from '../server/targeting.mjs';
 import {
   pageFor,
@@ -8,7 +10,7 @@ import {
   totals,
   eligible,
   anomalies
-} from '../server/model.mjs?v=20261128.8';
+} from '../server/model.mjs?v=20261129.3';
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;',
   '<': '&lt;',
@@ -52,10 +54,22 @@ export const statNames = {
 };
 export const filterStores = (s, f) => participantsOf(s).filter(t => f === 'engagements' ? s.replies[t.id]?.confirmed && s.replies[t.id].yn==='yes' : f === 'heritage' ? stateOf(s, t) === 'engage' && !s.replies[t.id]?.confirmed : f === 'confirmed' ? s
   .replies[t.id]?.confirmed : !f || stateOf(s, t) === f);
-const cataloguePdf = '../assets/brico-deco/catalogue.pdf';
-function sourcePage(n) {
-  return '<a class="catalogue-page" rel="noopener" target="_blank" href="' + cataloguePdf + '#page=' + n +
-    '"><img src="../assets/brico-deco/page-' + n + '.webp" alt="Page ' + n + ' du catalogue Brico-déco"><span>Catalogue original · ouvrir la page ' + n + ' du PDF ↗</span></a>';
+function sourcePage(source,n) {
+  const page=source?.pages?.[n-1];
+  if(!page || !source.pdf)return '';
+  return '<a class="catalogue-page" rel="noopener" target="_blank" href="' + esc(source.pdf) + '#page=' + n +
+    '"><img src="' + esc(page.image) + '" alt="' + esc(page.label || 'Page '+n) + '"><span>Catalogue original · ouvrir la page ' + n + ' du PDF ↗</span></a>';
+}
+function referenceCard(s) {
+  const catalogue=operationCatalogue(s);
+  if(!catalogue)return card('Catalogue de référence',none('Aucun catalogue source associé à cette opération.'));
+  const {support,source}=catalogue, id=support.id, page=Math.min(2,support.pages);
+  return card('Catalogue de référence','<div class="catalogue-intro">' + (source.pages?.[0]?.image ?
+    '<a href="' + route('production',{id,page:1}) + '"><img src="' + esc(source.pages[0].image) + '" alt="Couverture du catalogue source"></a>' : '') +
+    '<div><h3>' + esc(source.title || support.name) + '</h3>' + (source.description?none(source.description):'') + '<div class="actions">' +
+    link(route('production',{id,page}), 'Feuilleter le catalogue') + link(route('production',{id,atelier:'fer',page}),'Chemin de fer') +
+    link(route('production',{id,atelier:'bat',page}),'BAT collaboratif') + link('#produits','Consulter les fiches produits') +
+    (source.pdf?'<a class="quiet" target="_blank" rel="noopener" href="' + esc(source.pdf) + '">Ouvrir le PDF original ↗</a>':'') + '</div></div></div>');
 }
 export function info(s, q) {
   const o = s.op,
@@ -63,27 +77,21 @@ export function info(s, q) {
     miss = s.products.filter(x => x.price === null),
     next = s.supports.find(x => x.state === 'En revue') || s.supports[0];
   const summary = card('Informations', row('Objectif commercial', o.objective || 'À renseigner', '') + row('Pilotage', [o.owner, o.contact].filter(Boolean).join(
-    ' · ') || 'À renseigner', ''), btn('edit-info', 'Modifier'));
+    ' · ') || 'À renseigner', ''), o.closed?'':btn('edit-info', 'Modifier'));
   const f = q.get('etat') || '',
     sup = q.get('support') || '',
     taskRows = s.tasks.filter(x => (!sup || x.support === sup) && (!f || (f === 'fait') === x.done));
   const jal = '<section class="sheet"><details id="dates" ' + (q.get('jalons') === '1' ? 'open' : '') +
-    '><summary>Dates et jalons</summary><p class="sub">Période commerciale du ' + esc(o.start) + ' au ' + esc(o.end) + '.</p><div class="filters">' + sel(
+    '><summary>Dates et jalons</summary><p class="sub">Période commerciale du ' + esc(o.start) + ' au ' + esc(o.end) + '.</p>' + (s.kitFrame?none('Engagements du '+s.kitFrame.open+' au '+s.kitFrame.close+'.'):'') + '<div class="filters">' + sel(
       'taskfilter', 'État', [
         ['', 'Tous'],
         ['ouvert', 'À faire'],
         ['fait', 'Terminés']
       ], f) + sel('tasksupport', 'Support', [
       ['', 'Tous'], ...s.supports.map(x => [x.id, x.name])
-    ], sup) + btn('schedule', 'Générer le rétroplanning') + '</div>' + table(['Jalon', 'Support', 'Échéance', 'État'], taskRows.map(x => tr(esc(x.name), esc(s
-      .supports.find(y => y.id === x.support)?.name || 'Général'), esc(x.due), btn('task', x.done ? 'Terminé' : 'À faire', x.id)))) + '</details></section>';
-  const source = o.id === bricoId ? '<section class="sheet catalogue-intro"><a href="' + route('production',{id:catalogueId,page:1}) +
-    '"><img src="../assets/brico-deco/page-1.webp" alt="Feuilleter le catalogue Brico-déco"></a><div><h2>Catalogue Brico-déco</h2>' +
-    '<p>Édition Nanotera Levallois du 19 au 26 novembre 2022. Les pages 2 à 5 présentent les 21 références de l’offre d’origine.</p><div class="actions">' +
-    link(route('production',{id:catalogueId,page:2}), 'Feuilleter le catalogue') + link(route('production',{id:catalogueId,atelier:'fer',page:2}),'Chemin de fer') + link(route('production',{id:catalogueId,atelier:'bat',page:2}),'BAT collaboratif') + link('#produits','Consulter les fiches produits') +
-    '<a class="quiet" target="_blank" rel="noopener" href="' + cataloguePdf + '">Ouvrir le PDF original ↗</a></div></div></section>' : '';
-  if(s.kit)return summary+jal+source;
-  return source + summary + jal + card('À préparer', row('Confirmer les choix de supports', t.heritage + ' sélections héritées · ' + t.attente +
+    ], sup) + (o.closed?'':btn('schedule', 'Générer le rétroplanning')) + '</div>' + table(['Jalon', 'Support', 'Échéance', 'État'], taskRows.map(x => tr(esc(x.name), esc(s
+      .supports.find(y => y.id === x.support)?.name || 'Général'), esc(x.due), o.closed?tag(x.done?'Terminé':'À faire'):btn('task', x.done ? 'Terminé' : 'À faire', x.id)))) + '</details></section>';
+  return summary + jal + referenceCard(s) + card('À préparer', row('Confirmer les choix de supports', t.heritage + ' sélections héritées · ' + t.attente +
       ' participations en attente.', link('#participants?filtre=heritage', 'Voir les participants')) + row(miss.length ? 'Compléter les produits utilisés' : 'Vérifier l’offre commerciale', miss.length ? miss.length + ' fiche(s) avec un prix manquant.' : s.products.length + ' références avec un prix renseigné.', link(route('produits', {
         id: miss[0]?.id
       }), 'Ouvrir le PIM')) + (next ? row('Relire les supports', next.name + ' · ' + next.state, link(route('production', {
@@ -96,20 +104,34 @@ const quantities = new Intl.NumberFormat('fr-FR');
 function confirmedChoices(s, answer) {
   if (!answer?.confirmed || answer.yn !== 'yes') return ['—', '—', '—'];
   const printed = answer.media?.[0] && answer.copies > 0 ? quantities.format(answer.copies) : 'Aucun';
-  const kits = s.config.kits.filter(kit => answer.counts?.[kit.id] > 0)
-    .map(kit => quantities.format(answer.counts[kit.id]) + ' × ' + kit.name);
-  const digital = answer.media?.[1] ? s.config.digitalKits.find(kit => kit.id === answer.digital)?.name : null;
+  const kits = [...s.config.kits,...s.config.items].filter(item => answer.counts?.[item.id] > 0)
+    .map(item => quantities.format(answer.counts[item.id]) + ' × ' + item.name);
+  const receivedKit = s.kit && (answer.kit || s.kitFrame?.kit === 'inclus');
+  const digital = receivedKit ? 'Kit digital' : answer.media?.[1] ? s.config.digitalKits.find(kit => kit.id === answer.digital)?.name : null;
   return [printed, kits.join(' · ') || 'Aucun', digital || 'Aucun'];
 }
 
 export function participants(s, q) {
   const stores = participantsOf(s), t = totals(s), demo = isBricoDemo(s);
   const opened = !!s.engagementsOpened;
-  const f = q.get('filtre') || (demo && opened ? 'engagements' : '');
+  const f = q.get('filtre') || '';
   const version = q.get('version');
   const confirmed = store => s.replies[store.id]?.confirmed && s.replies[store.id].yn === 'yes';
-  const rows = (f === 'engagements' ? stores.filter(confirmed) : filterStores(s,f==='tous'?'':f))
-    .filter(store => !version || (confirmed(store) && s.replies[store.id].v === version));
+  const bySupport=q.get('par')==='support';
+  const kitCounts=s.kit?kitDemand(s).counts:null;
+  const included=s.kitFrame?.kit==='inclus';
+  const poster=kitOptions(s).poster;
+  const byKit = store => {
+    const reply=s.replies[store.id];
+    return confirmed(store)&&!reply.review&&(reply.kit||included);
+  };
+  const customFilters = kitCounts?{
+    kit:byKit,'sans-kit':store=>confirmed(store)&&!s.replies[store.id].review&&!byKit(store),
+    affiche:store=>confirmed(store)&&s.replies[store.id].counts?.[poster.id]>0,
+    media:store=>confirmed(store)&&s.replies[store.id].budget>0,oui:confirmed
+  }:{};
+  const matching = Object.hasOwn(customFilters,f)?stores.filter(customFilters[f]):filterStores(s,f==='tous'?'':f);
+  const rows = matching.filter(store => !version || (confirmed(store) && s.replies[store.id].v === version));
   const page = Math.max(1, Math.min(Math.ceil(rows.length/25), parseInt(q.get('page'),10)||1));
   const x = stores.find(t => t.id === q.get('id'));
   const r = x && s.replies[x.id];
@@ -124,18 +146,32 @@ export function participants(s, q) {
     stores.filter(store=>confirmed(store) && s.replies[store.id].v===v.id).length,
     versionLabel(s,v.id),url({filtre:'engagements',version:v.id})
   )).join('') + '</div>';
-  const setup = demo ? card('Versions de l’offre',versions+
-    '<div class="actions">'+link('#configurer','Configurer les versions et les groupes')+
-    (!opened && !s.op.closed ? btn('open-engagements','Ouvrir les engagements','','primary') : '')+'</div>') : '';
+  const setup = card('Versions de l’offre',versions,
+    demo && !opened && !s.op.closed?btn('open-engagements','Ouvrir les engagements','','primary'):'');
   const responseAction = demo && opened && !s.op.closed && stores.some(t=>!s.replies[t.id]) ?
     btn('demo-replies','Charger les réponses de démonstration','','primary') : '';
   const filters = [['tous','Tous'],['engagements','Engagements confirmés'],['heritage','Sélections héritées'],
-    ['attente','En attente'],['confirmed','Confirmés'],['non','Non participants']];
-  return setup + card(demo ? 'Engagements des magasins' : 'Participants',
-    none(stores.length+' points de vente ciblés sur '+s.stores.length+' dans le réseau.') +
-    (demo ? (opened ? counts : none('Les engagements sont à ouvrir.')) :
-      '<div class="stats">'+metric(t.confirmed,'Engagements confirmés',url({filtre:'engagements',version:''}))+
-      metric(t.heritage,'Sélections à confirmer',url({filtre:'heritage',version:''}))+metric(t.confirmed?t.quantity:'—','Affiches A1 confirmées',url({filtre:'confirmed',version:''}))+'</div>')+
+    ['attente','En attente'],['confirmed','Confirmés'],['non','Non participants'],...(kitCounts?
+      [['kit','Kit confirmé'],['sans-kit','Participants sans kit']]:[])];
+  const supportCounts = kitCounts?[
+    tr('Kit digital',kitCounts.shops+' kits',link('#participants?filtre=kit','Destinataires')),
+    tr('Kit digital décliné',kitCounts.yes-kitCounts.shops,link('#participants?filtre=sans-kit','Voir les magasins')),
+    tr('Affiches',kitCounts.posters+' affiches',link('#participants?filtre=affiche','Commandes')),
+    tr('Diffusion locale',esc(euros(kitCounts.budget)),link('#participants?filtre=media','Budgets engagés'))
+  ]:[...s.config.kits,...s.config.items].filter(item=>item.on).map(item=>{
+    const matched=stores.filter(store=>confirmed(store)&&s.replies[store.id].counts?.[item.id]>0);
+    return tr(esc(item.name),quantities.format(matched.reduce((n,store)=>n+s.replies[store.id].counts[item.id],0)),matched.length);
+  });
+  const navigation='<div class="filters">'+link('#participants','Par magasin',bySupport?'chip':'chip active')+
+    link('#participants?par=support','Par support',bySupport?'chip active':'chip')+'</div>';
+  const indicators='<div class="stats">'+metric(t.confirmed,'Engagements confirmés',url({filtre:'engagements',version:''}))+
+    metric(t.heritage,'Sélections à confirmer',url({filtre:'heritage',version:''}))+'</div>'+counts;
+  const supportTotals=kitCounts?none(kitCounts.posters+' affiches confirmées · Budget média '+euros(kitCounts.budget)):'';
+  if(bySupport)return setup+card('Participants',navigation+indicators+
+    table(['Support','Volume confirmé','Magasins'],supportCounts)+supportTotals,responseAction);
+  return setup + card('Participants',navigation+
+    none(stores.length+' points de vente ciblés sur '+s.stores.length+' dans le réseau.') + indicators +
+    (demo&&!opened?none('Les engagements sont à ouvrir.'):'')+
     '<div class="filters">' + filters.map(([key,label]) => link(url({filtre:key,version:''}),label,
       'chip '+ (key === (f||'tous') && !version ? 'active' : ''))).join('')+
     (version ? tag(versionLabel(s,version),'violet') : '')+'</div>'+
@@ -145,12 +181,12 @@ export function participants(s, q) {
         const status=answer?.review?'À revoir':state==='engage'&&!confirmed(store)?'À confirmer':statNames[state]||'À renseigner';
         return tr(link(url({id:store.id,page}),store.name,'quiet'),tag(status,confirmed(store)&&!answer.review?'good':''),
           confirmed(store)?tag(versionLabel(s,answer.v),'violet'):'—',
-          ...confirmedChoices(s,answer).map(esc),btn('invite','Accès magasin',store.id));
+          ...confirmedChoices(s,answer).map(esc),s.op.closed?'':btn('invite','Accès magasin',store.id));
       }))+
     (rows.length ? '' : none('Aucun participant dans cette sélection.'))+
     (rows.length<=25 ? '' : '<div class="actions">'+(page>1?link(url({page:page-1}),'Précédente'):'')+
       '<span>Page '+page+' sur '+Math.ceil(rows.length/25)+'</span>'+(page*25<rows.length?link(url({page:page+1}),'Suivante'):'')+'</div>')+
-    '<div class="actions">'+btn('reminder','Préparer une relance',f==='tous'?'':f)+btn('refresh','Actualiser les réponses')+'</div>',responseAction)+
+    supportTotals + '<div class="actions">'+(s.op.closed?'':btn('reminder','Préparer une relance',f==='tous'?'':f))+btn('refresh','Actualiser les réponses')+'</div>',responseAction)+
     (x ? card(x.name,row('Version affectée',x.assigned?versionLabel(s,x.assigned):'À affecter',esc(s.targetGroups?.find(g=>g.id===x.groupId)?.name||''))+
       row('Réponse du magasin',r?.review?'À revoir':r?.confirmed?'Confirmée':r?'Brouillon':'À recueillir',
         link(route('participation',{id:x.id}),'Ouvrir le parcours magasin'))+
@@ -183,7 +219,7 @@ export function pim(s, q) {
         v: key,rayon
       }), label, 'chip ' + (key === v ? 'active' : ''))).join('') + '</div>' +
     table(['Produit', 'Conditionnement', 'Versions éligibles', 'Prix / anomalie', 'Fiche'], rows) + none(ps.length +
-      ' référence(s) dans cette sélection.'), btn('new-product', 'Ajouter une référence'));
+      ' référence(s) dans cette sélection.'), s.op.closed?'':btn('new-product', 'Ajouter une référence'));
 }
 export function productForm(s, p) {
   return '<form id="product" data-id="' + esc(p.id) + '"><div class="fields">' + field('name', 'Libellé', p.name, 'text', 'required') +
@@ -209,8 +245,8 @@ function variantPanel(s, support) {
       return (product?.name || id) + (product ? ' · page ' + pageFor(support, product) : '') + ' · ' + euros(price) + ' TTC';
     }).join(', ');
     const key = support.id + '|' + store.id;
-    const actions = current ? tag('Validée', 'good') : (saved ? tag('À revoir', 'warn') : '') + (Object.keys(prices).length ? btn('variant', 'Valider la variante',
-      key) : '') + (saved ? btn('removeVariant', 'Retirer du support', key) : '');
+    const actions = current ? tag('Validée', 'good') : (saved ? tag('À revoir', 'warn') : '') + (!s.op.closed && Object.keys(prices).length ? btn('variant', 'Valider la variante',
+      key) : '') + (saved && !s.op.closed ? btn('removeVariant', 'Retirer du support', key) : '');
     rows.push(row(store.name, detail, actions));
   }
   return card('Variantes locales', rows.join('') || none('Aucun prix local distinct et confirmé pour ce support.'));
@@ -226,19 +262,19 @@ export function supports(s, q, prodMode = false) {
     visible=s.supports.filter(y=>!value||y[key]===value),
     filters='<div class="filters">'+viewFilter(key,prodMode?'État du support':'Format',[...new Set(s.supports.map(y=>y[key]).filter(Boolean))].sort(),value)+'</div>';
   const listing = card(prodMode ? 'Supports en production' : 'Supports à préparer', none(prodMode ? 'Révisions, fichiers de travail et décisions de BAT.' :
-    'Formats, produits retenus et variantes du dispositif.') + filters + (!visible.length?none('Aucun support pour ces critères.'):'') + table(prodMode ? ['Support', 'Révision', 'État', ''] : ['Support', 'Format', 'Produits', ''], visible.map(y => tr(esc(y.name), esc(prodMode ? 'R' + y.revision : y.format), prodMode ? tag(y.state, y.review ? 'warn' : '') : esc(y.products.length),
+    'Formats, produits retenus et variantes du dispositif.') + filters + (!visible.length?none('Aucun support pour ces critères.'):'') + (prodMode && s.kit?link(route('production',{vue:'kit'}),'Atelier digital'):'') + table(prodMode ? ['Support', 'Révision', 'État', ''] : ['Support', 'Format', 'Produits', ''], visible.map(y => tr(esc(y.name), esc(prodMode ? 'R' + y.revision : y.format), prodMode ? tag(y.state, y.review ? 'warn' : '') : esc(y.products.length),
       link(route(page, {
         [key]:value,id: y.id
-      }), prodMode ? 'Voir le BAT' : 'Voir le dispositif') + editorLinks(y.id)))), prodMode ? '' : btn('new-device', 'Ajouter un support'));
+      }), prodMode ? 'Voir le BAT' : 'Voir le dispositif') + editorLinks(y.id)))), prodMode || s.op.closed ? '' : btn('new-device', 'Ajouter un support'));
   if (!x) return listing;
   const ps = s.products.filter(p => x.products.includes(p.id)),
     pg = Math.max(1, Math.min(x.pages, Number(q.get('page')) || 1));
-  if (!prodMode) return listing + card(x.name, editorLinks(x.id,pg) + '<form id="support" data-id="' + esc(x.id) + '"><div class="fields">' + (x.participantItemId === 'a1' ?
+  if (!prodMode) return listing + card(x.name, editorLinks(x.id,pg) + '<form id="support" data-id="' + esc(x.id) + '"><fieldset'+(s.op.closed?' disabled':'')+'><div class="fields">' + (x.participantItemId === 'a1' ?
         '<p>Quantité d’affiches à saisir par point de vente dans Ma participation.</p>' : '') + field('format', 'Format attendu', x.format) +
       sel('scope', 'Version commerciale', [
         ['Toutes', 'Toutes les versions'], ...versionOptions(s)
       ], x.scope || 'Toutes') + field('note', 'Consignes et quantités attendues', x.note) + '</div><fieldset><legend>Offres utilisées</legend>' + checks(
-        'products', s.products.map(p => [p.id, p.name]), x.products) + '</fieldset>' + submit('Enregistrer le dispositif') + '</form><div class="actions">' +
+        'products', s.products.map(p => [p.id, p.name]), x.products) + '</fieldset>' + (s.op.closed?'':submit('Enregistrer le dispositif')) + '</fieldset></form><div class="actions">' +
       link(route('production', {
         id: x.id
       }), 'Voir les révisions') + '</div>') +
@@ -263,17 +299,16 @@ export function supports(s, q, prodMode = false) {
       'Nouvelle revue requise', 'warn') : '') + '<p>Décision attendue · ' +
     esc(x.decider) + '</p><div class="filters">' + sel('batpage', 'Page du BAT', Array.from({
       length: Math.min(x.pages, 200)
-    }, (_, i) => [String(i + 1), 'Page ' + (i + 1)]), String(pg)) + '</div>' + (s.op.id === bricoId && x.id === catalogueId && pg <= 6 ? sourcePage(pg) : '') + table(['Offre sur cette page', 'Prix national', 'Fiche'], ps.filter(p => pageFor(x,
+    }, (_, i) => [String(i + 1), 'Page ' + (i + 1)]), String(pg)) + '</div>' + sourcePage(sourceCatalogue(s,x),pg) + table(['Offre sur cette page', 'Prix national', 'Fiche'], ps.filter(p => pageFor(x,
       p) === pg).map(p => tr(link(route('produits',{id:p.id}),p.name,'quiet'), p.price === null ? tag('Prix manquant', 'warn') : esc(euros(p.price)), link(route('produits', {
       id: p.id
     }), 'Ouvrir le PIM')))) +
     '<div class="actions">' + (x.file && /^https:\/\//i.test(x.file) ? '<a class="act" target="_blank" rel="noreferrer" href="' + esc(x.file) +
-      '">Ouvrir le fichier de travail</a>' : '') + (x.attachment ? btn('get-file', x.attachment.name, x.attachment.id) : '') + btn('upload', 'Déposer un BAT', x
-      .id) + btn('file', 'Associer un lien', x.id) + link(route('supports', {
+      '">Ouvrir le fichier de travail</a>' : '') + (x.attachment ? btn('get-file', x.attachment.name, x.attachment.id) : '') + (s.op.closed?'':btn('upload', 'Déposer un BAT', x.id) + btn('file', 'Associer un lien', x.id)) + link(route('supports', {
       id: x.id
-    }), 'Ouvrir le dispositif') + '</div><div class="actions">' + (['En préparation', 'En corrections'].includes(x.state) ? ['En revue'] : x.state ===
+    }), 'Ouvrir le dispositif') + '</div>' + (s.op.closed?'':'<div class="actions">' + (['En préparation', 'En corrections'].includes(x.state) ? ['En revue'] : x.state ===
       'En revue' ? ['Validé', 'En corrections'] : x.state === 'Validé' ? ['Remis'] : []).concat('Nouvelle révision').map(a => btn('decision', a, x.id + '|' + a))
-    .join('') + '</div>') + card('Historique des décisions', x.history.slice().reverse().map(h => row('R' + h.revision + ' · ' + h.decision, h.comment ||
+    .join('') + '</div>')) + card('Historique des décisions', x.history.slice().reverse().map(h => row('R' + h.revision + ' · ' + h.decision, h.comment ||
       'Décision enregistrée', esc(h.at.slice(0, 10)) + (h.revision !== x.revision ? link(route('production', {
         id: x.id,
         revision: h.revision

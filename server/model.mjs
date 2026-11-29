@@ -1,6 +1,6 @@
-import {storeKits,changeKit} from './kit.mjs';
-import {editLayout, submitLayout, annotate, preserveProof} from './edition.mjs';
-import {bricoId, isBricoDemo, catalogueId, catalogueUrl, bricoProducts, bricoVersions, usesBricoVersions, updateBricoVersionNames, bonialId, bricoBonial, missingBonialUnit} from './brico.mjs?v=20261128.8';
+import {storeKits,changeKit,kitOptions} from './kit.mjs?v=20261129.3';
+import {editLayout, submitLayout, annotate, preserveProof} from './edition.mjs?v=20261129.3';
+import {bricoId, isBricoDemo, catalogueId, catalogueUrl, bricoProducts, bricoVersions, usesBricoVersions, updateBricoVersionNames, bonialId, bricoBonial, missingBonialUnit} from './brico.mjs?v=20261129.3';
 import {axes, demoNetwork, demoGroups, participantsOf, targetPlan, networkText, demoId, demoFields} from './targeting.mjs';
 const MODELES = {
   imprime: [
@@ -572,7 +572,7 @@ export function forRole(s, storeId) {
   return {
     op: s.op,
     config: c,
-    ...(s.kit ? {kitFrame:s.kitFrame,deliveredKits:storeKits(s,storeId)} : {}),
+    ...(s.kit ? {kitFrame:s.kitFrame,kitOptions:kitOptions(s),deliveredKits:storeKits(s,storeId)} : {}),
     products: c.offer ? s.products.filter(p => c.localVersion ? p.versions.length : p.versions.includes(v)) : [],
     stores: [t],
     consultations: {[t.id]:s.consultations?.[t.id] || []},

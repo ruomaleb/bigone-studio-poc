@@ -1,6 +1,6 @@
-import {initPilot,changeKit} from './kit.mjs';
+import {initPilot,changeKit} from './kit.mjs?v=20261129.3';
 import {storeRender,readRender} from './kit-files.mjs';
-import {reviewerState, annotate} from './edition.mjs';
+import {reviewerState, annotate} from './edition.mjs?v=20261129.3';
 import {
   example,
   bricoExample,
@@ -10,7 +10,7 @@ import {
   forRole,
   mutate,
   required
-} from './model.mjs';
+} from './model.mjs?v=20261129.3';
 import {
   answer
 } from './assistant.mjs';
@@ -41,6 +41,8 @@ async function openSession(req, env, p) {
   const ip = await hash(req.headers.get('CF-Connecting-IP') || 'local');
   required(await quota(db, 'start-' + ip.slice(0, 20), 40), 'Limite de création journalière atteinte.', 429);
   const linked = typeof p.code === 'string' && p.code.length > 0 && p.code.length <= 256;
+  const archive = p.archive === true;
+  required(!archive || linked, 'Accès Responsable Studio requis.', 403);
   let s, w;
   if (linked) {
     const headers = {
@@ -59,7 +61,7 @@ async function openSession(req, env, p) {
     const access = await res.json();
     required(res.ok && access?.ok === true && access.role === 'responsable', 'Accès Responsable Studio requis.', 403);
     required(typeof p.operation === 'string' && /^[\w-]{1,100}$/.test(p.operation), 'Opération invalide.');
-    w = 'shared:' + p.operation;
+    w = archive ? 'archive:'+p.operation+':'+crypto.randomUUID() : 'shared:'+p.operation;
     const existing = await db.prepare('SELECT id FROM workspaces WHERE id=?').bind(w).first();
     if (!existing) {
       const query = async suffix => {
@@ -78,6 +80,7 @@ async function openSession(req, env, p) {
       const planIds = [p.operation, ...related.filter(x => x.col === 'supports').map(x => x.id)].filter(x => /^[a-zA-Z0-9_-]+$/.test(x));
       for (let i = 0; i < planIds.length; i += 100) groups.push(query('col=eq.chemins&id=in.(' + planIds.slice(i, i + 100).join(',') + ')'));
       s = importRows([...meta, ...related, ...(await Promise.all(groups)).flat()], p.operation);
+      required(!archive || s.op.closed, 'Le dossier doit être clôturé pour être consulté dans les archives.', 409);
     }
   } else {
     required(!p.operation || ['bd-2704-deco','u-2649-pbs'].includes(p.operation), 'Ouvrez cette opération avec votre accès enseigne.', 403);
@@ -97,7 +100,7 @@ async function dispatch(req, env) {
   const url = new URL(req.url),
     path = url.pathname;
   if (path === '/health') return {
-    version: '2026-11-29.2',
+    version: '2026-11-29.3',
     ok: true
   };
   required(req.method === 'POST', 'Méthode indisponible.', 405);
@@ -151,6 +154,7 @@ async function dispatch(req, env) {
     workspace: row.id
   });
   if (path === '/read') return view();
+  if (row.id.startsWith('archive:')) required(['/file','/kit-file','/ask'].includes(path),'Dossier clôturé. Consultation uniquement.',409);
   if(reviewId && path==='/file'){
     const allowed=reviewerState(s,reviewSupport).supports[0].proofs.some(proof=>proof.attachment?.id===p.id);
     required(allowed,'Fichier hors du BAT.',403);
