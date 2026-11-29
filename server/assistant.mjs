@@ -92,7 +92,7 @@ export function relevant(f, q) {
   const a = normalize(q);
   let prefix = '';
   if (/groupe|ciblage|hypermarche|superette/.test(a)) prefix='configurer';
-  else if (/flux|bonial|tiendeo|export/.test(a)) prefix = 'flux';
+  else if (/flux|bonial|shopfully|tiendeo|export/.test(a)) prefix = 'flux';
   else if (/bat|revision|reli|prospectus|catalogue|page|correction/.test(a)) prefix = 'production';
   else if (/produit|offre|prix|version|reference|assortiment|pim/.test(a)) prefix = 'produits';
   else if (/magasin|particip|affiche|relanc|engag|quantit/.test(a)) prefix = 'participants';

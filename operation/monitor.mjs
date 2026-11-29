@@ -1,9 +1,9 @@
-import {flowBoard,boardParams} from './flow-board.mjs?v=20261129.8';
+import {flowBoard,boardParams} from './flow-board.mjs?v=20261129.9';
 import {versionLabel} from '../server/brico.mjs?v=20261129.3';
-import {esc,tag,btn,card,table,route,link,field,euros,flows} from './views.mjs?v=20261129.8';
-import {promoProducts} from '../server/promo-flows.mjs?v=20261129.8';
+import {esc,tag,btn,card,table,route,link,field,euros,flows} from './views.mjs?v=20261129.9';
+import {promoProducts} from '../server/promo-flows.mjs?v=20261129.9';
 import {photo} from '../server/edition.mjs?v=20261129.3';
-import {operationCatalogue,cataloguePublication} from '../server/catalogue.mjs?v=20261129.3';
+import {operationCatalogue,cataloguePublication} from '../server/catalogue.mjs?v=20261129.9';
 
 const tr=(...v)=>'<tr>'+v.map(s=>'<td>'+s+'</td>').join('')+'</tr>';
 const go=(vue,label,params={},cls='act')=>link(route('flux',{...params,vue}),label,cls);

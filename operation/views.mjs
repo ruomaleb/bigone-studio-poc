@@ -1,8 +1,8 @@
-import {isSupportTypology, supportTypologies, supportTypology} from '../server/support-typologies.mjs?v=20261129.8';
-import {promoProducts} from '../server/promo-flows.mjs?v=20261129.8';
+import {isSupportTypology, supportTypologies, supportTypology} from '../server/support-typologies.mjs?v=20261129.9';
+import {flowLabel,promoProducts} from '../server/promo-flows.mjs?v=20261129.9';
 import {kitDemand,kitOptions} from '../server/kit.mjs?v=20261129.3';
-import {operationCatalogue,sourceCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.7';
-import {isBricoDemo, missingBonialUnit, displayVersions, versionLabel, versionOptions} from '../server/brico.mjs?v=20261129.8';
+import {operationCatalogue,sourceCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
+import {isBricoDemo, missingBonialUnit, displayVersions, versionLabel, versionOptions} from '../server/brico.mjs?v=20261129.9';
 import {participantsOf} from '../server/targeting.mjs';
 import {
   pageFor,
@@ -12,7 +12,7 @@ import {
   totals,
   eligible,
   flowAnomalies
-} from '../server/model.mjs?v=20261129.8';
+} from '../server/model.mjs?v=20261129.9';
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;',
   '<': '&lt;',
@@ -349,7 +349,7 @@ export function flows(s, q, back) {
     const errors = flowAnomalies(s,f);
     const missingUnit = missingBonialUnit(s,f);
     const count = promoProducts(s,f.v,f.name).length;
-    return '<section class="inset" style="margin:12px 0"><div class="hrow"><h3>' + esc(f.name) + '</h3>' + tag(f.stage, f.stage === 'À corriger' ? 'warn' :
+    return '<section class="inset" style="margin:12px 0"><div class="hrow"><h3>' + esc(flowLabel(f.name)) + '</h3>' + tag(f.stage, f.stage === 'À corriger' ? 'warn' :
         '') + '</div><div class="filters">' + sel('flow-' + f.id, 'Version commerciale', [
         ['', 'À affecter'], ...versionOptions(s)
       ], f.v) + '</div>' + (f.v?none(count ? count+' produit'+(count===1?'':'s')+' dans la sélection de ce flux.' : 'Aucun produit sélectionné dans cette version.'):'') + (missingUnit?row(missingUnit.name,'Conditionnement à renseigner pour le flux Bonial',link(route('produits',{id:missingUnit.id}),'Corriger dans le PIM')):'') + errors.map(p => row(p.name, 'Prix national manquant', link(route('produits', {

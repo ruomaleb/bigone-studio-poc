@@ -1,6 +1,6 @@
 import {esc,euros,link,route} from './views.mjs?v=20261129.7';
 import {briefOutdated,nextRound,pdfProofs,commercialVersions} from '../server/edition.mjs?v=20261129.7';
-import {productionSupportName} from '../server/catalogue.mjs?v=20261129.7';
+import {productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 
 export const productionLabels={fer:'Composition',bat:'Édition et relecture',validation:'Version validée',apercu:'Aperçu de composition'};
 export const productionRoute=(x,atelier,page,revision)=>route('production',{id:x.id,atelier,page,revision});

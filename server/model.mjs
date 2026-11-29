@@ -1,9 +1,9 @@
-import {isSupportTypology,promoTypology} from './support-typologies.mjs?v=20261129.8';
-import {promoColumns,promoDestinationKey,promoProducts} from './promo-flows.mjs?v=20261129.8';
+import {isSupportTypology,promoTypology} from './support-typologies.mjs?v=20261129.9';
+import {flowLabel,promoColumns,promoDestinationKey,promoProducts,promoSelection,savePromoSelection} from './promo-flows.mjs?v=20261129.9';
 import {storeKits,changeKit,kitOptions} from './kit.mjs?v=20261129.3';
-import {editLayout, submitBrief, annotate, preserveProof, pdfProofs, briefOutdated, canDerivePosters, posterOffers, posterLayout} from './edition.mjs?v=20261129.8';
-import {productionSupportName} from './catalogue.mjs?v=20261129.7';
-import {bricoId, isBricoDemo, catalogueId, catalogueUrl, bricoProducts, bricoPreparationSupports, bricoVersions, usesBricoVersions, updateBricoVersionNames, bonialId, bricoBonial, missingBonialUnit} from './brico.mjs?v=20261129.8';
+import {editLayout, submitBrief, annotate, preserveProof, pdfProofs, briefOutdated, canDerivePosters, posterOffers, posterLayout} from './edition.mjs?v=20261129.9';
+import {productionSupportName} from './catalogue.mjs?v=20261129.9';
+import {bricoId, isBricoDemo, catalogueId, catalogueUrl, bricoProducts, bricoPreparationSupports, bricoVersions, usesBricoVersions, updateBricoVersionNames, bonialId, bricoBonial, missingBonialUnit} from './brico.mjs?v=20261129.9';
 import {axes, demoNetwork, demoGroups, participantsOf, targetPlan, networkText, demoId, demoFields} from './targeting.mjs';
 const MODELES = {
   imprime: [
@@ -219,7 +219,7 @@ export function example() {
       stage: 'À contrôler'
     }, {
       id: 's49-tiendeo',
-      name: 'Tiendeo',
+      name: 'Shopfully',
       v: 'V2',
       stage: 'À contrôler'
     }],
@@ -375,7 +375,7 @@ function bricoRecording(op) {
     ]
   };
   s.supports[0] = support;
-  s.flows = [initialBonial(s.config.versions),{id:'bd-tiendeo',name:'Tiendeo',v:'V3',stage:'À contrôler'}];
+  s.flows = [initialBonial(s.config.versions),{id:'bd-tiendeo',name:'Shopfully',v:'V3',stage:'À contrôler'}];
   s.tasks = [];
   return s;
 }
@@ -392,6 +392,7 @@ function recordConsultation(s, store, version) {
 
 // Refresh demonstration defaults while preserving existing store IDs, replies and custom assignments.
 export function upgradeDemo(s) {
+  for (const flow of s.flows || []) flow.name=flowLabel(flow.name);
   if (usesBricoVersions(s)) updateBricoVersionNames(s);
   if (isBricoDemo(s) && !s.op.closed) {
     updateBricoChoices(s);
@@ -823,7 +824,7 @@ function affect(s, ids, versions) {
   }
   for (const f of s.flows) {
     if (!versions.includes(f.v)) continue;
-    const selection=s.promoSelections?.[promoDestinationKey(f.name)];
+    const selection=promoSelection(s,promoDestinationKey(f.name));
     if (selection && !ids.some(id=>selection.includes(id))) continue;
     if (['Remis','Déposé en recette'].includes(f.stage)) {
       f.review = true;
@@ -1051,7 +1052,7 @@ export function mutate(s, action, p, scope) {
       required(target !== 'Toutes', 'Choisissez une version commerciale.');
       s.flows.push({
         id: crypto.randomUUID(),
-        name,
+        name:flowLabel(name),
         v: target,
         stage: 'À contrôler'
       })
@@ -1113,7 +1114,8 @@ export function mutate(s, action, p, scope) {
     const products = new Map(s.products.map(product => [product.id, product]));
     const updates = p.changes.map(change => {
       required(change && typeof change === 'object', 'Affectation incorrecte.');
-      const {id,add,remove} = change;
+      const {add,remove} = change;
+      const id=change.id==='promo:tiendeo'?'promo:shopfully':change.id;
       const support = supports.get(id);
       required(support, 'Support inconnu ou présent plusieurs fois.');
       supports.delete(id);
@@ -1129,7 +1131,7 @@ export function mutate(s, action, p, scope) {
       if (support.typology===promoTypology) {
         const related = s.flows.filter(f=>promoDestinationKey(f.name)===support.key)
           .map(f=>({f,before:promoProducts(s,f.v,f.name)}));
-        (s.promoSelections ??= {})[support.key] = next;
+        savePromoSelection(s,support.key,next);
         for (const {f,before} of related) {
           const after=promoProducts(s,f.v,f.name);
           if (before.length===after.length && before.every((product,i)=>product===after[i])) continue;

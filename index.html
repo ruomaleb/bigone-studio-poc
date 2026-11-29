@@ -50,14 +50,14 @@
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PUBLIC=true;
-const VERSION='2026-11-29.8';
+const VERSION='2026-11-29.9';
 const STATUTS=[['amonter','À monter'],['maquette','BAT en préparation'],['bat','BAT prêt à relire'],['corrections','Corrections'],['valide','Approuvé'],['livre','Remis']];
 const CHECKS=[['donnees','Prix et libellés conformes aux données'],['mentions','Mentions légales présentes'],['logos','Logos et signature'],['charte','Charte graphique respectée'],['fiche','Conforme à la fiche technique'],['comparaison','PDF de comparaison relu'],['natifs','Fichiers natifs déposés']];
 const RAYONS=['Fruits et légumes','Boucherie','Poissonnerie','Crèmerie','Épicerie salée','Épicerie sucrée','Vins et alcools','Entretien','Décoration de Noël','Jouets','Fêtes','Bricolage','Mode','High Tech','Frais','Épicerie'];
 const ORIGINE=['Fruits et légumes','Boucherie','Poissonnerie'];
 const ENG=[['engage','Engagé'],['attente','En attente'],['non','Non participant']];
 /* Familles de supports : elles décident du calendrier, du composition et des contrôles. */
-const TYPES={'Prospectus':{f:'imprime',pagine:1},'E-catalogue':{f:'numerique',pagine:1},'Affiche':{f:'imprime'},'Affiche A1':{f:'imprime'},'PLV':{f:'imprime'},'Flux Bonial':{f:'flux'},'Flux Tiendeo':{f:'flux'},'Bannières Meta':{f:'numerique'},'Bannières display':{f:'numerique'},'SMS / RCS':{f:'numerique'}};
+const TYPES={'Prospectus':{f:'imprime',pagine:1},'E-catalogue':{f:'numerique',pagine:1},'Affiche':{f:'imprime'},'Affiche A1':{f:'imprime'},'PLV':{f:'imprime'},'Flux Bonial':{f:'flux'},'Flux Shopfully':{f:'flux'},'Bannières Meta':{f:'numerique'},'Bannières display':{f:'numerique'},'SMS / RCS':{f:'numerique'}};
 const FAMILLES={imprime:'Imprimé',numerique:'Numérique',flux:'Flux'};
 /* Jalons proposés par famille, en jours ouvrés avant l'échéance du support. */
 const MODELES={imprime:[['donnees','Données reçues',-15],['cdf','Brief infographie transmis',-12,1],['bat1','BAT 1 prêt pour revue',-8],['retours','Retours client',-6],['approb','BAT final approuvé',-2],['remise','Fichiers remis à l\'imprimeur',0]],
@@ -104,13 +104,14 @@ const opById=id=>S.operations.find(o=>o.id===id);
 const sorted=()=>[...S.operations].sort((a,b)=>(a.debut||'').localeCompare(b.debut||''));
 const prodsOf=id=>S.produits.filter(p=>p.op===id);
 const supsOf=id=>S.supports.filter(s=>s.op===id).sort((a,b)=>a.id.localeCompare(b.id));
-const typ=s=>TYPES[s.type]||{f:'numerique'};
+const supportType=s=>s.type==='Flux Tiendeo'?'Flux Shopfully':s.type;
+const typ=s=>TYPES[supportType(s)]||{f:'numerique'};
 const enProd=s=>s.prod??true;
 const baseDe=s=>s.groupe?S.supports.find(x=>x.id===s.groupe&&x.op===s.op)||s:s;
 const basesOf=id=>supsOf(id).filter(s=>!s.groupe);
 const varsDe=b=>S.supports.filter(s=>s.op===b.op&&s.groupe===b.id);
 const nomVar=s=>s.groupe?s.variante||'Variante':varsDe(s).length?'Nationale':'';
-const titre=s=>s.type+(nomVar(s)?' · '+nomVar(s):'');
+const titre=s=>supportType(s)+(nomVar(s)?' · '+nomVar(s):'');
 const premierPagine=s=>{const l=basesOf(s.op).filter(x=>typ(x).pagine),f=l.find(x=>typ(x).f==='imprime')||l[0];return !!f&&f.id===s.id};
 const chemin=x=>{const s=baseDe(x);return S.chemins.find(c=>c.id===s.id)||(premierPagine(s)?S.chemins.find(c=>c.id===s.op):null)};
 const pagesDe=s=>(chemin(s)||{}).pages||[];
