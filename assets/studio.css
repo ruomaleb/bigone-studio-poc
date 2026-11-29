@@ -788,3 +788,4 @@ body:has(#product-dialog[open]){overflow:hidden}
 .support-matrix-actions{justify-content:flex-end;margin-top:14px;color:#626571}
 .support-matrix-actions button:disabled{opacity:.45;cursor:default}
 @media(max-width:620px){.support-matrix-scroll{--matrix-product:132px;--matrix-support:110px}}
+.ed-poster .ed-paper,.ed-poster .ed-mini{aspect-ratio:594/841}

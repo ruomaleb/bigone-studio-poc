@@ -1,7 +1,8 @@
-import {isSupportTypology, supportTypologies, supportTypology} from '../server/support-typologies.mjs?v=20261129.6';
+import {isSupportTypology, supportTypologies, supportTypology} from '../server/support-typologies.mjs?v=20261129.8';
+import {promoProducts} from '../server/promo-flows.mjs?v=20261129.8';
 import {kitDemand,kitOptions} from '../server/kit.mjs?v=20261129.3';
 import {operationCatalogue,sourceCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.7';
-import {isBricoDemo, missingBonialUnit, displayVersions, versionLabel, versionOptions} from '../server/brico.mjs?v=20261129.3';
+import {isBricoDemo, missingBonialUnit, displayVersions, versionLabel, versionOptions} from '../server/brico.mjs?v=20261129.8';
 import {participantsOf} from '../server/targeting.mjs';
 import {
   pageFor,
@@ -10,8 +11,8 @@ import {
   reviewChanges,
   totals,
   eligible,
-  anomalies
-} from '../server/model.mjs?v=20261129.3';
+  flowAnomalies
+} from '../server/model.mjs?v=20261129.8';
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;',
   '<': '&lt;',
@@ -254,9 +255,9 @@ function variantPanel(s, support) {
 function editorLinks(id,page=1) {
   return link(route('production',{id,atelier:'suivi',page}),'Ouvrir la production');
 }
-export function supportTypeFilters(s, typology, params = {}, format = '') {
-  const tabs = [['','Tous les supports'], ...Object.entries(supportTypologies)].map(([key,label]) => {
-    const items = s.supports.filter(support => !key || supportTypology(support) === key);
+export function supportTypeFilters(supports, typology, {params={},format='',typologies=supportTypologies}={}) {
+  const tabs = [['','Tous les supports'], ...Object.entries(typologies)].map(([key,label]) => {
+    const items = supports.filter(support => !key || supportTypology(support) === key);
     const href = route('supports',{...params,typologie:key,format:items.some(support => support.format === format) ? format : ''});
     return '<a class="chip' + (key === typology ? ' active' : '') + '" href="' + esc(href) + '"' +
       (key === typology ? ' aria-current="page"' : '') + '>' + esc(label) + ' <span>' + items.length + '</span></a>';
@@ -273,7 +274,7 @@ function preparationSupports(s, q) {
     link(route('supports',{typologie:typology,format,id:support.id}),'Voir le dispositif')
   ));
   const matrix = link(route('supports',{vue:'matrice',typologie:typology}),'Affecter les produits');
-  return card('Supports à préparer', supportTypeFilters(s,typology,{},format) +
+  return card('Supports à préparer', supportTypeFilters(s.supports,typology,{format}) +
     '<div class="filters">' + viewFilter('format','Format',formats,format,'Tous les formats') + '</div>' +
     (rows.length ? table(['Support','Typologie','Format','Produits',''],rows) : none('Aucun support pour ces critères.')),
     '<div class="support-list-actions">' + matrix + (s.op.closed ? '' : btn('new-device','Ajouter un support')) + '</div>');
@@ -345,12 +346,13 @@ export function flows(s, q, back) {
   const selected=s.flows.filter(f=>id?f.id===id:!stage||f.stage===stage);
   return card('Flux', none('Contrôler l’offre par version, générer un fichier et consigner sa remise.') + (id ? (back||link('#flux', 'Tous les flux')) : '<div class="filters">'+viewFilter('statut','État du flux',[...new Set(s.flows.map(f=>f.stage))],stage)+'</div>') + (!id&&!selected.length?none('Aucun flux pour ces critères.'):'') + (id && !
     selected.length ? none('Ce flux est indisponible dans le dossier.') : '') + selected.map(f => {
-    const errors = anomalies(s, f.v);
+    const errors = flowAnomalies(s,f);
     const missingUnit = missingBonialUnit(s,f);
+    const count = promoProducts(s,f.v,f.name).length;
     return '<section class="inset" style="margin:12px 0"><div class="hrow"><h3>' + esc(f.name) + '</h3>' + tag(f.stage, f.stage === 'À corriger' ? 'warn' :
         '') + '</div><div class="filters">' + sel('flow-' + f.id, 'Version commerciale', [
         ['', 'À affecter'], ...versionOptions(s)
-      ], f.v) + '</div>' + (missingUnit?row(missingUnit.name,'Conditionnement à renseigner pour le flux Bonial',link(route('produits',{id:missingUnit.id}),'Corriger dans le PIM')):'') + errors.map(p => row(p.name, 'Prix national manquant', link(route('produits', {
+      ], f.v) + '</div>' + (f.v?none(count ? count+' produit'+(count===1?'':'s')+' dans la sélection de ce flux.' : 'Aucun produit sélectionné dans cette version.'):'') + (missingUnit?row(missingUnit.name,'Conditionnement à renseigner pour le flux Bonial',link(route('produits',{id:missingUnit.id}),'Corriger dans le PIM')):'') + errors.map(p => row(p.name, 'Prix national manquant', link(route('produits', {
         v: f.v,
         id: p.id
       }), 'Corriger dans le PIM'))).join('') + (f.checked ? none('Dernier contrôle · ' + new Date(f.checked).toLocaleString('fr-FR')) : '') +

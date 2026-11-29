@@ -150,6 +150,28 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       await p.getByRole('button',{name:'Enregistrer les affectations',exact:true}).click();
       await p.getByText('Affectations enregistrées.',{exact:true}).waitFor();
       await p.setViewportSize({width:1440,height:900});
+      await categories.getByRole('link',{name:'Flux promo 6',exact:true}).click();
+      await matrix.getByRole('columnheader',{name:/Shopfully/}).waitFor();
+      assert.equal(await matrix.getByRole('rowheader').count(),21);
+      assert.deepEqual((await matrix.getByRole('columnheader').allTextContents()).slice(1).map(x=>x.replace(/Flux promo|À configurer/g,'')),
+        ['BigOne','Bonial','Shopfully','Fid’me','Deepreach','Tiendeo']);
+      const shopfully=p.getByRole('checkbox',{name:/^LAMPE À POSER GAIA · Shopfully/});
+      assert(!(await shopfully.isChecked()));
+      await shopfully.check();
+      await p.getByRole('searchbox',{name:'Rechercher un produit'}).fill('Sans correspondance');
+      await p.getByRole('button',{name:'Rechercher',exact:true}).click();
+      await p.getByText('Aucun produit pour ces critères.',{exact:true}).waitFor();
+      assert.equal(await matrix.getByRole('columnheader').count(),7);
+      await p.getByRole('button',{name:'Enregistrer les affectations',exact:true}).click();
+      await p.getByText('Affectations enregistrées.',{exact:true}).waitFor();
+      await p.reload();
+      await p.getByRole('searchbox',{name:'Rechercher un produit'}).fill('');
+      await p.getByRole('button',{name:'Rechercher',exact:true}).click();
+      assert(await shopfully.isChecked());
+      await shopfully.uncheck();
+      await p.getByRole('button',{name:'Enregistrer les affectations',exact:true}).click();
+      await p.getByText('Affectations enregistrées.',{exact:true}).waitFor();
+      await matrix.getByRole('columnheader',{name:/Shopfully/}).waitFor();
       console.log('PASS typologies, matrice filtrée, enregistrement hors filtre, rechargement et défilement mobile');
       await p.getByRole('link',{name:'Participants',exact:true}).click();
       await p.getByRole('heading',{name:'Versions de l’offre'}).waitFor();
@@ -227,6 +249,15 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       await width.fill('40');
       await p.getByRole('button',{name:'Appliquer',exact:true}).click();
       await p.waitForFunction(()=>document.querySelector('.ed-paper [data-block="bd-03"]').style.width==='40%');
+      await p.getByRole('button',{name:'Décliner en affiches A1',exact:true}).click();
+      for (const input of await p.locator('#modal [name=products]').all()) {
+        await input.setChecked(await input.getAttribute('value')==='bd-03');
+      }
+      await p.getByRole('button',{name:'Créer les affiches',exact:true}).click();
+      await p.locator('.ed-work.ed-poster').waitFor();
+      await gaia.waitFor();
+      await p.getByRole('link',{name:'Catalogue · page 2',exact:true}).click();
+      await p.getByRole('heading',{name:'Catalogue imprimé Brico-déco · Recette',exact:true}).waitFor();
       await p.getByRole('button',{name:'Transmettre le brief'}).click();
       await p.getByRole('region',{name:'Édition et relecture'}).waitFor();
       const brief=p.getByRole('button',{name:'Télécharger le brief'});

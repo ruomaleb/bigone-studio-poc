@@ -34,6 +34,28 @@ export function compose(s,x) {
   }
   return {pages:x.pages,mode:'composition',coverPages:sourceCatalogue(s,x)?.coverPages||[],blocks:[...blocks,...structuredClone(x.textBlocks||[]),...structuredClone(x.imageBlocks||[])]};
 }
+
+export function canDerivePosters(s,support) {
+  return !support.posterSource && (sourceCatalogue(s,support) || /\b(catalogue|prospectus|tract)\b/i.test(support.name));
+}
+export function posterOffers(s,support,page) {
+  return compose(s,support).blocks.filter(block=>block.kind==='product' && block.page===page);
+}
+export function posterLayout(s, products) {
+  const dates=new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeZone:'UTC'});
+  const format=day=>dates.format(new Date(day+'T12:00:00Z'));
+  const dated=[s.op.start,s.op.end].every(day=>/^\d{4}-\d\d-\d\d$/.test(day)&&Number.isFinite(Date.parse(day)));
+  const period=dated?'Du '+format(s.op.start)+' au '+format(s.op.end):'';
+  const pageByProduct=products.map((id,i)=>[id,i+1]);
+  return {
+    useByPage:Object.fromEntries(pageByProduct),
+    layout:Object.fromEntries(pageByProduct.map(([id,page])=>[id,{page,x:10,y:22,w:80,h:62}])),
+    textBlocks:pageByProduct.flatMap(([,page])=>[
+      {id:'txt-'+crypto.randomUUID(),kind:'text',name:s.op.title,page,x:8,y:5,w:84,h:12},
+      ...(period?[{id:'txt-'+crypto.randomUUID(),kind:'text',name:period,page,x:8,y:88,w:84,h:7}]:[])
+    ])
+  };
+}
 export function proof(s,x,revision=x.revision) {
   const saved=(x.proofs||[]).find(p=>p.revision===revision);
   if (saved) return saved;

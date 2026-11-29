@@ -1,7 +1,8 @@
 import {isDigitalCatalogue,cataloguePublication} from '../server/catalogue.mjs?v=20261129.3';
-import {esc,route} from './views.mjs?v=20261129.3';
+import {esc,route} from './views.mjs?v=20261129.8';
 import {eligible} from '../server/model.mjs?v=20261129.3';
-import {missingBonialUnit,displayVersions,versionLabel} from '../server/brico.mjs?v=20261129.3';
+import {missingBonialUnit,displayVersions,versionLabel} from '../server/brico.mjs?v=20261129.8';
+import {flowDestination} from '../server/promo-flows.mjs?v=20261129.8';
 
 const icons={
   export:'<path d="M13 3H5v18h14V9zM13 3v6h6M8 15h8m-3-3 3 3-3 3"/>',
@@ -18,7 +19,6 @@ export function boardParams(q){
   if(p.destination==='\u00c9-catalogue')p.destination='E-catalogue';
   return p;
 }
-const flowFamily=name=>/\bbonial\b/i.test(name)?'Bonial':/\btiendeo\b/i.test(name)?'Tiendeo':name;
 const partnerMarks=new Map([
   ['E-catalogue','../assets/bigone-logo.png'],
   ['Bonial','../assets/partenaires/bonial.png'],
@@ -49,7 +49,7 @@ function entries(s,editions,p,catalogue){
   }
   for(const f of s.flows){
     const missing=missingBonialUnit(s,f);
-    records.push({name:flowFamily(f.name),label:f.name,versions:[all.includes(f.v)?f.v:'sans-version'],
+    records.push({name:flowDestination(f.name),label:f.name,versions:[all.includes(f.v)?f.v:'sans-version'],
       stage:missing||f.review?'À vérifier':f.stage||'À contrôler',
       reason:missing?'Unité de vente de '+missing.name+' à renseigner':f.review?'Offre modifiée depuis la remise':'',
       observed:day(f.delivered||f.generated||f.checked),url:()=>route('flux',{...p,id:f.id})});

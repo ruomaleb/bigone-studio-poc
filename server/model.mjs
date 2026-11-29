@@ -1,7 +1,9 @@
-import {isSupportTypology} from './support-typologies.mjs?v=20261129.6';
+import {isSupportTypology,promoTypology} from './support-typologies.mjs?v=20261129.8';
+import {promoColumns,promoDestinationKey,promoProducts} from './promo-flows.mjs?v=20261129.8';
 import {storeKits,changeKit,kitOptions} from './kit.mjs?v=20261129.3';
-import {editLayout, submitBrief, annotate, preserveProof, pdfProofs, briefOutdated} from './edition.mjs?v=20261129.7';
-import {bricoId, isBricoDemo, catalogueId, catalogueUrl, bricoProducts, bricoPreparationSupports, bricoVersions, usesBricoVersions, updateBricoVersionNames, bonialId, bricoBonial, missingBonialUnit} from './brico.mjs?v=20261129.6';
+import {editLayout, submitBrief, annotate, preserveProof, pdfProofs, briefOutdated, canDerivePosters, posterOffers, posterLayout} from './edition.mjs?v=20261129.8';
+import {productionSupportName} from './catalogue.mjs?v=20261129.7';
+import {bricoId, isBricoDemo, catalogueId, catalogueUrl, bricoProducts, bricoPreparationSupports, bricoVersions, usesBricoVersions, updateBricoVersionNames, bonialId, bricoBonial, missingBonialUnit} from './brico.mjs?v=20261129.8';
 import {axes, demoNetwork, demoGroups, participantsOf, targetPlan, networkText, demoId, demoFields} from './targeting.mjs';
 const MODELES = {
   imprime: [
@@ -821,6 +823,8 @@ function affect(s, ids, versions) {
   }
   for (const f of s.flows) {
     if (!versions.includes(f.v)) continue;
+    const selection=s.promoSelections?.[promoDestinationKey(f.name)];
+    if (selection && !ids.some(id=>selection.includes(id))) continue;
     if (['Remis','Déposé en recette'].includes(f.stage)) {
       f.review = true;
       continue;
@@ -844,6 +848,7 @@ function offerImpact(s, t, r) {
     .ads, c.showTotal, c.showUnit, c.items, c.kits, c.digitalKits, c.pages
   ]);
 }
+export const flowAnomalies = (s, f) => promoProducts(s,f.v,f.name).filter(p => !money(p.price,false));
 export const anomalies = (s, v) => eligible(s, v).filter(p => !money(p.price, false));
 export function mutate(s, action, p, scope) {
   required(!s.op.closed, 'Ce dossier est clôturé.', 409);
@@ -1088,9 +1093,23 @@ export function mutate(s, action, p, scope) {
       if (old) Object.assign(old, val);
       else s.tasks.push(val)
     }
+  } else if (action === 'derivePosters') {
+    const parent=s.supports.find(x=>x.id===p.id);
+    required(parent && canDerivePosters(s,parent),'Ce support ne permet pas de décliner des affiches.');
+    required(Number.isInteger(p.page) && p.page>=1 && p.page<=parent.pages,'Page du catalogue inconnue.');
+    const offers=posterOffers(s,parent,p.page);
+    required(Array.isArray(p.products) && p.products.length>0 && p.products.length<=3 && new Set(p.products).size===p.products.length &&
+      p.products.every(id=>offers.some(offer=>offer.id===id)),'Choisissez de un à trois produits déjà placés sur cette page.');
+    const matches=s.supports.filter(x=>x.posterSource?.id===parent.id && x.posterSource.page===p.page);
+    if(matches.some(x=>x.posterSource.products.every(id=>p.products.includes(id)) && x.posterSource.products.length===p.products.length))return false;
+    required(s.supports.length+s.flows.length<100,'Limite de supports atteinte.');
+    const name='Affiches A1 · '+productionSupportName(s,parent)+' · p. '+p.page+(matches.length?' ('+(matches.length+1)+')':'');
+    const posters=piece(crypto.randomUUID(),name,'A1 · 594 × 841 mm', 'En préparation',p.products.length,p.products);
+    s.supports.push({...posters,...posterLayout(s,p.products),family:'imprime',typology:'plv',scope:parent.scope,
+      posterSource:{id:parent.id,page:p.page,products:[...p.products]}});
   } else if (action === 'supportAssignments') {
-    required(Array.isArray(p.changes) && p.changes.length > 0 && p.changes.length <= s.supports.length, 'Affectations incorrectes.');
-    const supports = new Map(s.supports.map(support => [support.id, support]));
+    const supports = new Map([...s.supports,...promoColumns(s)].map(support => [support.id, support]));
+    required(Array.isArray(p.changes) && p.changes.length > 0 && p.changes.length <= supports.size, 'Affectations incorrectes.');
     const products = new Map(s.products.map(product => [product.id, product]));
     const updates = p.changes.map(change => {
       required(change && typeof change === 'object', 'Affectation incorrecte.');
@@ -1107,6 +1126,19 @@ export function mutate(s, action, p, scope) {
       return {support,next};
     }).filter(({support,next}) => next.length !== support.products.length || next.some((id,i) => id !== support.products[i]));
     for (const {support,next} of updates) {
+      if (support.typology===promoTypology) {
+        const related = s.flows.filter(f=>promoDestinationKey(f.name)===support.key)
+          .map(f=>({f,before:promoProducts(s,f.v,f.name)}));
+        (s.promoSelections ??= {})[support.key] = next;
+        for (const {f,before} of related) {
+          const after=promoProducts(s,f.v,f.name);
+          if (before.length===after.length && before.every((product,i)=>product===after[i])) continue;
+          if (['Remis','Déposé en recette'].includes(f.stage)) {f.review=true;continue;}
+          archiveFlow(f);
+          f.stage='À contrôler';
+        }
+        continue;
+      }
       support.products = next;
       if (!['En préparation','En corrections'].includes(support.state)) support.review = true;
     }
@@ -1200,13 +1232,14 @@ export function mutate(s, action, p, scope) {
       delete f.validated
     } else if (p.step === 'check') {
       archiveFlow(f);
-      const ok = eligible(s, f.v).length && !anomalies(s, f.v).length && !missingBonialUnit(s,f);
+      const ok = promoProducts(s,f.v,f.name).length && !flowAnomalies(s,f).length && !missingBonialUnit(s,f);
       f.stage = ok ? 'Contrôlé' : 'À corriger';
       f.validated = !!ok;
       f.checked = date()
     } else if (p.step === 'generate') {
-      required(f.stage === 'Contrôlé' && f.validated && !anomalies(s, f.v).length && !missingBonialUnit(s,f), 'Contrôlez les données avant génération.');
-      f.rows = eligible(s, f.v).map(x => ({
+      const offers = promoProducts(s,f.v,f.name);
+      required(f.stage === 'Contrôlé' && f.validated && offers.length && !flowAnomalies(s,f).length && !missingBonialUnit(s,f), 'Contrôlez les données avant génération.');
+      f.rows = offers.map(x => ({
         reference: x.id,
         libelle: x.name,
         conditionnement: x.pack,
