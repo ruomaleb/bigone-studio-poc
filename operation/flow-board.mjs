@@ -1,8 +1,8 @@
-import {isDigitalCatalogue,cataloguePublication} from '../server/catalogue.mjs?v=20261129.3';
-import {esc,route} from './views.mjs?v=20261129.8';
+import {isDigitalCatalogue,cataloguePublication} from '../server/catalogue.mjs?v=20261129.9';
+import {esc,route} from './views.mjs?v=20261129.9';
 import {eligible} from '../server/model.mjs?v=20261129.3';
-import {missingBonialUnit,displayVersions,versionLabel} from '../server/brico.mjs?v=20261129.8';
-import {flowDestination} from '../server/promo-flows.mjs?v=20261129.8';
+import {missingBonialUnit,displayVersions,versionLabel} from '../server/brico.mjs?v=20261129.9';
+import {flowDestination,flowLabel,promoDestinationKey} from '../server/promo-flows.mjs?v=20261129.9';
 
 const icons={
   export:'<path d="M13 3H5v18h14V9zM13 3v6h6M8 15h8m-3-3 3 3-3 3"/>',
@@ -17,12 +17,12 @@ export function boardParams(q){
   const p=Object.fromEntries(boardKeys.map(k=>[k,q.get(k)]).filter(([,v])=>v));
   if(!p.destination&&q.get('famille'))p.destination=q.get('famille');
   if(p.destination==='\u00c9-catalogue')p.destination='E-catalogue';
+  if(p.destination&&promoDestinationKey(p.destination)==='shopfully')p.destination='Shopfully';
   return p;
 }
 const partnerMarks=new Map([
   ['E-catalogue','../assets/bigone-logo.png'],
-  ['Bonial','../assets/partenaires/bonial.png'],
-  ['Tiendeo','../assets/partenaires/tiendeo.png']
+  ['Bonial','../assets/partenaires/bonial.png']
 ]);
 function destinationMark(name) {
   const asset=partnerMarks.get(name);
@@ -49,7 +49,7 @@ function entries(s,editions,p,catalogue){
   }
   for(const f of s.flows){
     const missing=missingBonialUnit(s,f);
-    records.push({name:flowDestination(f.name),label:f.name,versions:[all.includes(f.v)?f.v:'sans-version'],
+    records.push({name:flowDestination(f.name),label:flowLabel(f.name),versions:[all.includes(f.v)?f.v:'sans-version'],
       stage:missing||f.review?'À vérifier':f.stage||'À contrôler',
       reason:missing?'Unité de vente de '+missing.name+' à renseigner':f.review?'Offre modifiée depuis la remise':'',
       observed:day(f.delivered||f.generated||f.checked),url:()=>route('flux',{...p,id:f.id})});
@@ -70,7 +70,8 @@ function badge(record,version,duplicate,versionName){
 }
 export function flowBoard(s,q,editions,catalogue){
   const p=boardParams(q),records=entries(s,editions,p,catalogue),configured=displayVersions(s);
-  const names=[...new Set([...(catalogue?.source.destinations||[]),...records.map(c=>c.name)])];
+  const destinations=(catalogue?.source.destinations||[]).map(name=>promoDestinationKey(name)==='shopfully'?'Shopfully':name);
+  const names=[...new Set([...destinations,...records.map(c=>c.name)])];
   const states=[...new Set(records.map(c=>c.stage))];
   if(names.length)states.push('Non prévu');
   const columns=p.destination?names.filter(name=>name===p.destination):names;

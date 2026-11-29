@@ -150,18 +150,18 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       await p.getByRole('button',{name:'Enregistrer les affectations',exact:true}).click();
       await p.getByText('Affectations enregistrées.',{exact:true}).waitFor();
       await p.setViewportSize({width:1440,height:900});
-      await categories.getByRole('link',{name:'Flux promo 6',exact:true}).click();
+      await categories.getByRole('link',{name:'Flux promo 5',exact:true}).click();
       await matrix.getByRole('columnheader',{name:/Shopfully/}).waitFor();
       assert.equal(await matrix.getByRole('rowheader').count(),21);
       assert.deepEqual((await matrix.getByRole('columnheader').allTextContents()).slice(1).map(x=>x.replace(/Flux promo|À configurer/g,'')),
-        ['BigOne','Bonial','Shopfully','Fid’me','Deepreach','Tiendeo']);
+        ['BigOne','Bonial','Shopfully','Fid’me','Deepreach']);
       const shopfully=p.getByRole('checkbox',{name:/^LAMPE À POSER GAIA · Shopfully/});
       assert(!(await shopfully.isChecked()));
       await shopfully.check();
       await p.getByRole('searchbox',{name:'Rechercher un produit'}).fill('Sans correspondance');
       await p.getByRole('button',{name:'Rechercher',exact:true}).click();
       await p.getByText('Aucun produit pour ces critères.',{exact:true}).waitFor();
-      assert.equal(await matrix.getByRole('columnheader').count(),7);
+      assert.equal(await matrix.getByRole('columnheader').count(),6);
       await p.getByRole('button',{name:'Enregistrer les affectations',exact:true}).click();
       await p.getByText('Affectations enregistrées.',{exact:true}).waitFor();
       await p.reload();
@@ -435,9 +435,11 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
     assert.deepEqual(await p.locator('.version-code').allTextContents(),['Version large','Version classique','Version restreinte']);
     await p.goto(url+'?op=u-2649-pbs#flux');
     await p.locator('.flow-board').waitFor();
-    assert.equal(await p.locator('.flow-head').allTextContents().then(cols=>cols.join()),'Bonial,Tiendeo');
-    await p.getByRole('link',{name:/Tiendeo.*Sélection festive/}).click();
-    await p.getByRole('heading',{name:'Tiendeo'}).waitFor();
+    assert.deepEqual(await p.locator('.flow-head').allTextContents(),['Bonial','Shopfully']);
+    await p.goto(url+'?op=u-2649-pbs#flux?destination=Tiendeo');
+    await p.getByRole('link',{name:/Shopfully.*Sélection festive/}).click();
+    await p.getByRole('heading',{name:'Shopfully',exact:true}).waitFor();
+    assert(p.url().includes('id=s49-tiendeo'));
     await p.goto(url+'?op=bd-2704-deco#participants?filtre=confirmed');
     await p.getByRole('heading',{name:'Participants',exact:true}).waitFor();
     await checkWorkspaceStart(p);

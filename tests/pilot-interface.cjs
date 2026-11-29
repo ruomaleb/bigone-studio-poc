@@ -88,8 +88,9 @@ module.exports=async function pilot(context,url) {
     await p.waitForFunction(()=>[...document.querySelectorAll('tbody .tag')].filter(t=>t.textContent==='Actif').length===3);
     await go('#flux?vue=reseau');await p.getByRole('heading',{name:'Mes flux',exact:true}).waitFor();
     const partnerMarks=p.locator('.flow-head .flow-partner img');
-    assert.equal(await partnerMarks.count(),3);
-    assert.deepEqual(await partnerMarks.evaluateAll(images=>images.map(img=>new URL(img.src).pathname.split('/').at(-1))),['bigone-logo.png','bonial.png','tiendeo.png']);
+    assert.equal(await partnerMarks.count(),2);
+    assert.deepEqual(await partnerMarks.evaluateAll(images=>images.map(img=>new URL(img.src).pathname.split('/').at(-1))),['bigone-logo.png','bonial.png']);
+    assert.equal(await p.getByRole('columnheader',{name:'Shopfully',exact:true}).count(),1);
     await partnerMarks.evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
     await p.getByLabel('Publication prévue',{exact:true}).fill('2027-01-18');
     await p.waitForURL(/publication=2027-01-18/);

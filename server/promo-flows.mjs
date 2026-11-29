@@ -1,18 +1,17 @@
-import {isDigitalCatalogue,sourceCatalogue} from './catalogue.mjs?v=20261129.7';
-import {promoTypology} from './support-typologies.mjs?v=20261129.8';
+import {isDigitalCatalogue,sourceCatalogue} from './catalogue.mjs?v=20261129.9';
+import {promoTypology} from './support-typologies.mjs?v=20261129.9';
 
 const destinations = {
   bigone:'BigOne',
   bonial:'Bonial',
   shopfully:'Shopfully',
   fidme:'Fid’me',
-  deepreach:'Deepreach',
-  tiendeo:'Tiendeo'
+  deepreach:'Deepreach'
 };
 const aliases = [
   ['bigone',/\bbig\s*one\b|\be\s*catalogue\b/],
-  ['bonial',/\bbonial\b/],['shopfully',/\bshop\s*fully\b/],
-  ['fidme',/\bfid\s*me\b/],['deepreach',/\bdeep\s*reach\b/],['tiendeo',/\btiendeo\b/]
+  ['bonial',/\bbonial\b/],['shopfully',/\b(?:shop\s*fully|tiendeo)\b/],
+  ['fidme',/\bfid\s*me\b/],['deepreach',/\bdeep\s*reach\b/]
 ];
 export function promoDestinationKey(name) {
   const words = String(name).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -22,9 +21,21 @@ export function flowDestination(name) {
   const key=promoDestinationKey(name);
   return Object.hasOwn(destinations,key)?destinations[key]:name;
 }
+export const flowLabel=name=>String(name).replace(/\btiendeo\b/gi,destinations.shopfully);
+
+export function promoSelection(s, key) {
+  const selected=s.promoSelections?.[key];
+  const previous=key==='shopfully'?s.promoSelections?.tiendeo:undefined;
+  return previous && selected ? [...new Set([...selected,...previous])] : selected ?? previous;
+}
+
+export function savePromoSelection(s,key,products){
+  (s.promoSelections ??= {})[key]=products;
+  if(key==='shopfully')delete s.promoSelections.tiendeo;
+}
 
 export function promoProducts(s, version, name) {
-  const selected = s.promoSelections?.[promoDestinationKey(name)];
+  const selected = promoSelection(s,promoDestinationKey(name));
   const custom = selected ? new Set(selected) : null;
   return s.products.filter(product => product.versions.includes(version) && (!custom || custom.has(product.id)));
 }
@@ -47,6 +58,6 @@ export function promoColumns(s) {
   }
   return [...columns.values()].map(({key,name,versions}) => ({
     id:'promo:'+key,key,name,typology:promoTypology,configured:versions.size>0,
-    products:s.promoSelections?.[key] ?? s.products.filter(p=>p.versions.some(v=>versions.has(v))).map(p=>p.id)
+    products:promoSelection(s,key) ?? s.products.filter(p=>p.versions.some(v=>versions.has(v))).map(p=>p.id)
   }));
 }

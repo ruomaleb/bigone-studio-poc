@@ -1,7 +1,7 @@
-import {sourceCatalogue,productFamily,isDigitalCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.7';
+import {sourceCatalogue,productFamily,isDigitalCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 import {mountProof,proofBytes} from './proof-file.mjs?v=20261129.5';
-import {compose,pdfProofs,photo,visuals,canDerivePosters,posterOffers} from '../server/edition.mjs?v=20261129.8';
-import {esc,euros,btn,link,route,priorityNames} from './views.mjs?v=20261129.8';
+import {compose,pdfProofs,photo,visuals,canDerivePosters,posterOffers} from '../server/edition.mjs?v=20261129.9';
+import {esc,euros,btn,link,route,priorityNames} from './views.mjs?v=20261129.9';
 import {productionLabels,productionRoute,productionStage,hasApprovedPdf,timeline,versionContext,briefDetails,briefDownload,stageContent,reviewActions} from './production-steps.mjs?v=20261129.7';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
