@@ -1,29 +1,45 @@
-import {esc,euros,link,route} from './views.mjs?v=20261129.5';
-import {briefOutdated,nextRound,pdfProofs} from '../server/edition.mjs?v=20261129.5';
-import {isDigitalCatalogue} from '../server/catalogue.mjs?v=20261129.3';
+import {esc,euros,link,route} from './views.mjs?v=20261129.7';
+import {briefOutdated,nextRound,pdfProofs,commercialVersions} from '../server/edition.mjs?v=20261129.7';
+import {productionSupportName} from '../server/catalogue.mjs?v=20261129.7';
 
-export const productionLabels={fer:'Composition',brief:'Brief infographie',bat:'Relecture PDF',validation:'Validation',apercu:'Aperçu E-catalogue'};
+export const productionLabels={fer:'Composition',bat:'Édition et relecture',validation:'Version validée',apercu:'Aperçu de composition'};
 export const productionRoute=(x,atelier,page,revision)=>route('production',{id:x.id,atelier,page,revision});
-export function productionStage(s,x) {
-  if(['Validé','Remis'].includes(x.state)) return 'validation';
-  if(pdfProofs(x).length && x.state!=='En préparation') return 'bat';
-  if(x.layoutBrief) return 'brief';
-  return 'fer';
+
+const completed=x=>['Validé','Remis'].includes(x.state);
+const isPrint=(s,x)=>x.family!=='numerique' || productionSupportName(s,x)!==x.name;
+export function hasApprovedPdf(s,x) {
+  const proof=pdfProofs(x).at(-1);
+  return completed(x) && proof?.round>=3 && proof.revision===x.revision && !x.review && !briefOutdated(s,x);
 }
-const primary=(name,label,id)=>'<button type="button" class="ed-btn ed-primary" data-do="'+name+'" data-id="'+esc(id)+'">'+esc(label)+'</button>';
+export function productionStage(s,x) {
+  if(hasApprovedPdf(s,x)) return 'validation';
+  return x.layoutBrief || pdfProofs(x).length || completed(x) ? 'bat' : 'fer';
+}
+export function versionContext(s,x,plan) {
+  const versions=plan?.commercialVersions ?? commercialVersions(s,x);
+  if(versions.length===1){
+    const {id,name}=versions[0];
+    return 'Version commerciale · '+id+(name && name!==id?' · '+name:'');
+  }
+  return versions.length ? 'Versions commerciales · '+versions.map(v=>v.id).join(' / ') : 'Version commerciale · '+(x.scope||'Toutes');
+}
+const command=(name,label,id,accent=true)=>'<button type="button" class="ed-btn'+(accent?' ed-primary':'')+'" data-do="'+name+'" data-id="'+esc(id)+'">'+esc(label)+'</button>';
 const date=value=>new Date(value).toLocaleDateString('fr-FR');
 export function timeline(v) {
   const {s,x,mode,page}=v;
-  const proofs=pdfProofs(x);
-  const complete=['Validé','Remis'].includes(x.state);
+  const latest=pdfProofs(x).at(-1);
+  const approved=hasApprovedPdf(s,x);
   const states=[
-    ['fer',x.layoutBrief?'Composition préparée':'Placer produits et visuels'],
-    ['brief',x.layoutBrief?(briefOutdated(s,x)?'À actualiser':'Brief transmis'):'Transmettre à l’infographie'],
-    ['bat',proofs.length?'BAT '+proofs.at(-1).round+' · '+x.state:'Déposer le BAT 1'],
-    ['validation',complete?(x.review || briefOutdated(s,x)?'Nouvelle revue requise':'PDF validé'):'À partir du BAT 3']
+    ['fer','Pagination et chutier'],
+    ['bat',latest?'BAT '+latest.round+' · '+x.state:'Brief, mise en page et commentaires'],
+    ['validation',approved?'BAT '+latest.round+' approuvé':'Disponible après validation du PDF']
   ];
-  return '<nav class="ed-flow" aria-label="Étapes de production">'+states.map(([key,status],i)=>
-    '<a href="'+esc(productionRoute(x,key,key==='fer'?page:1))+'" '+(mode===key?'aria-current="step"':'')+'><span class="ed-step-number">'+(i+1)+'</span><span><strong>'+productionLabels[key]+'</strong><small>'+esc(status)+'</small></span></a>').join('')+'</nav>';
+  return '<nav class="ed-flow ed-catalogue-tabs" aria-label="Onglets du catalogue">'+states.map(([key,status],i)=>{
+    const body='<span class="ed-step-number">'+(i+1)+'</span><span><strong>'+productionLabels[key]+'</strong><small>'+esc(status)+'</small></span>';
+    if(key==='validation'&&!approved)return '<span class="ed-disabled-tab" aria-disabled="true">'+body+'</span>';
+    const selected=mode===key || (key==='fer'&&mode==='apercu');
+    return '<a href="'+esc(productionRoute(x,key,key==='fer'?page:1))+'"'+(selected?' aria-current="page"':'')+'>'+body+'</a>';
+  }).join('')+'</nav>';
 }
 function briefRows(content,portable=false) {
   return Array.from({length:content.pages},(_,i)=>{
@@ -41,69 +57,79 @@ function briefRows(content,portable=false) {
       }).join('')+'</ul>':'<p>Aucun bloc placé.</p>')+'</section>';
   }).join('');
 }
-export function briefMarkup(content,portable=false) {
+function briefMarkup(content,format,portable=false) {
   const source=content.source && new URL(content.source,location.href);
-  return '<p>'+[content.operation.title,content.operation.network,content.format,content.scope].filter(Boolean).map(esc).join(' · ')+'</p>'+
+  return '<p>'+[content.operation.title,content.operation.network,format,content.scope].filter(Boolean).map(esc).join(' · ')+'</p>'+
     (content.operation.start?'<p>Dates commerciales · '+esc(date(content.operation.start))+' au '+esc(date(content.operation.end))+'</p>':'')+
     (content.note?'<p>Consignes · '+esc(content.note)+'</p>':'')+
     (source && ['https:','http:'].includes(source.protocol)?'<p><a href="'+esc(source.href)+'">Catalogue de référence</a></p>':'')+
     '<div class="ed-brief-pages">'+briefRows(content,portable)+'</div>';
 }
-export function briefDownload(x) {
+export function briefDownload(s,x) {
   const {version,content}=x.layoutBrief;
-  const html='<!doctype html><html lang="fr"><meta charset="utf-8"><title>Brief infographie · '+esc(x.name)+
+  const title=productionSupportName(s,x);
+  const html='<!doctype html><html lang="fr"><meta charset="utf-8"><title>Brief infographie · '+esc(title)+
     '</title><style>body{font:16px/1.6 system-ui;max-width:960px;margin:2rem auto;padding:0 1rem;color:#111721}section{border-top:1px solid #ddd;break-inside:avoid}small{display:block}li{margin-bottom:.6rem}</style>'+
-    '<h1>Brief infographie · '+esc(x.name)+'</h1><p>Version '+version+' · '+esc(date(x.layoutBrief.at))+'</p>'+briefMarkup(content,true)+'</html>';
+    '<h1>Brief infographie · '+esc(title)+'</h1><p>Révision '+version+' · '+esc(date(x.layoutBrief.at))+'</p>'+briefMarkup(content,briefFormat(s,x),true)+'</html>';
   const href=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
   const a=document.createElement('a');
-  a.href=href;a.download='brief-'+x.id+'-v'+version+'.html';a.click();
+  const filename=title.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  a.href=href;a.download='brief-'+(filename||x.id)+'-v'+version+'.html';a.click();
   setTimeout(()=>URL.revokeObjectURL(href),2000);
 }
-export function stageContent(v,action,source) {
-  const {s,x,mode,reviewer}=v,rounds=pdfProofs(x),latest=rounds.at(-1);
-  const stale=briefOutdated(s,x), brief=x.layoutBrief;
-  const editable=!s.op.closed && !['Validé','Remis'].includes(x.state);
-  const to=(stage,label)=>link(productionRoute(x,stage,1),label,'quiet');
-  const file=latest && action('download-pdf','Télécharger le BAT '+latest.round);
-  if(mode==='brief')return '<div class="ed-step-panel"><div class="ed-step-copy"><h2>Brief infographie</h2><p>Retrouvez la pagination, les offres, les prix, les mentions, les visuels et les consignes transmis aux infographistes.</p></div>'+
-    (brief?'<div class="ed-step-callout"><div><strong>Brief v'+brief.version+' · '+esc(date(brief.at))+'</strong><p>'+
-      (stale?'La composition ou l’offre a évolué. Actualisez le brief avant le prochain dépôt.':'Le brief est disponible pour les infographistes.')+
-      '</p></div><div class="actions">'+action('download-brief','Télécharger le brief')+
-      (stale&&editable?action('brief','Actualiser le brief'):to('bat',rounds.length?'Voir les PDF':'Passer au dépôt du PDF'))+'</div></div>'+
-      '<div class="ed-brief">'+briefMarkup(brief.content)+'</div>':
-      '<div class="ed-step-callout"><p>Préparez la composition, puis enregistrez le brief dans ce dossier.</p>'+to('fer','Ouvrir la composition')+'</div>')+'</div>';
-  if(mode==='validation'){
-    const decided=['Validé','Remis'].includes(x.state);
-    const approved=decided && !x.review && !stale;
-    const print=x.family!=='numerique'||isDigitalCatalogue(x);
-    const ready=print?'Prêt à imprimer':'Prêt à diffuser';
-    const canApprove=latest?.round>=3 && latest.revision===x.revision && x.state==='En revue' && !stale && !x.review &&
-      !(x.comments||[]).some(c=>c.revision===latest.revision && !c.resolved);
-    return '<div class="ed-step-panel"><div class="ed-step-copy"><h2>'+(approved?ready:'Validation avant '+(print?'impression':'diffusion'))+'</h2><p>'+
-      (approved?(latest?'BAT '+latest.round+' validé. Vous pouvez télécharger le PDF final.':'La validation de ce support figure dans son historique.'):
-        decided?'Le dossier a évolué depuis la validation. Ouvrez une nouvelle révision.':
-        'La validation finale est disponible à partir du BAT 3 après traitement des corrections du PDF en cours.')+'</p></div><div class="ed-step-callout"><div>'+
-      (latest?'<strong>'+esc(latest.attachment.name)+'</strong><p>BAT '+latest.round+' · '+latest.pages+' page'+(latest.pages>1?'s':'')+'</p>':'<p>Les PDF déposés apparaîtront ici.</p>')+
-      '</div><div class="actions">'+(decided?(approved?(file||''):'')+(approved&&x.state==='Validé'&&!s.op.closed&&latest?primary('decision','Consigner la remise',x.id+'|Remis'):'')+
-        (!s.op.closed?primary('decision','Ouvrir une nouvelle révision',x.id+'|Nouvelle révision'):''):
-        to('bat','Revenir à la relecture')+(canApprove&&!s.op.closed?primary('decision','Valider pour '+(print?'impression':'diffusion'),x.id+'|Validé'):''))+'</div></div></div>';
-  }
-  const archive=source?.pdf && !reviewer && '<p><a class="quiet" href="'+esc(source.pdf)+'" target="_blank" rel="noopener">Consulter le PDF de référence ↗</a></p>';
-  return '<div class="ed-step-panel"><div class="ed-step-copy"><h2>Relecture PDF</h2><p>'+
-    (reviewer?'Le PDF apparaîtra ici une fois déposé par l’équipe de production.':'Déposez le PDF mis en page par les infographistes. Les commentaires seront ancrés sur ses pages.')+
-    '</p></div>'+(reviewer?'':'<div class="ed-step-callout"><div><strong>BAT '+nextRound(x)+' · '+(brief&&!stale?'En attente du PDF':'En attente du brief')+
-    '</strong>'+(!brief||stale?'<p>Transmettez le brief à jour pour ouvrir le dépôt.</p>':'')+'</div>'+
-    (brief&&!stale&&editable?primary('proof-upload','Déposer le PDF du BAT '+nextRound(x),x.id):to('brief','Ouvrir le brief'))+'</div>'+(archive||''))+'</div>';
+
+const briefFormat=(s,x)=>isPrint(s,x)?(x.layoutBrief.content.format||'').replace(/^numérique\b/i,'Imprimé'):x.layoutBrief.content.format;
+export function briefDetails(v,action) {
+  const {s,x,reviewer}=v,brief=x.layoutBrief;
+  if(reviewer || !brief)return '';
+  const stale=briefOutdated(s,x);
+  return '<details class="ed-brief-details"'+(v.showBrief?' open':'')+'><summary>Brief infographie · Révision '+brief.version+
+    (stale?' · À actualiser':'')+'</summary><div class="ed-brief"><div class="actions">'+
+    action('download-brief','Télécharger le brief')+
+    (stale && !s.op.closed && !completed(x)?action('brief','Actualiser le brief'):'')+
+    '</div>'+briefMarkup(brief.content,briefFormat(s,x))+'</div></details>';
 }
 
+const reopen=x=>command('decision','Ouvrir une nouvelle révision',x.id+'|Nouvelle révision',false);
+export function stageContent(v,source) {
+  const {s,x,mode,reviewer}=v,rounds=pdfProofs(x),latest=rounds.at(-1);
+  const stale=briefOutdated(s,x), brief=x.layoutBrief;
+  const to=(stage,label)=>link(productionRoute(x,stage,1),label,'quiet');
+  if(mode==='validation'){
+    const title=isPrint(s,x)?'Prêt à imprimer':'Prêt à diffuser';
+    return '<div class="ed-step-panel"><div class="ed-step-copy"><h2>'+title+'</h2><p>BAT '+latest.round+' validé.</p></div>'+
+      '<div class="ed-step-callout"><div><strong>'+esc(latest.attachment.name)+'</strong><p>'+
+      latest.pages+' page'+(latest.pages>1?'s':'')+'</p></div><div class="actions">'+
+      '<button type="button" class="ed-btn ed-primary" data-ed="download-pdf">Télécharger le PDF validé</button>'+
+      (!s.op.closed && x.state==='Validé'?command('decision','Consigner la remise',x.id+'|Remis',false):'')+
+      (!s.op.closed?reopen(x):'')+'</div></div></div>';
+  }
+  if(reviewer)return '<div class="ed-step-panel"><p>Le PDF apparaîtra ici une fois déposé par l’équipe de production.</p></div>';
+  const archive=source?.pdf?'<p><a class="quiet" href="'+esc(source.pdf)+'" target="_blank" rel="noopener">Consulter le PDF de référence ↗</a></p>':'';
+  const needsBrief=!brief||stale;
+  const message=completed(x)?'Ouvrez une nouvelle révision pour reprendre la mise en page.':
+    needsBrief?'Transmettez un brief à jour depuis la composition.':
+    'Déposez ici le PDF mis en page. Les commentaires seront ancrés sur ses pages.';
+  const controls=s.op.closed?'':completed(x)?reopen(x):needsBrief?to('fer','Ouvrir la composition'):
+    command('proof-upload','Déposer le PDF du BAT '+nextRound(x),x.id);
+  return '<div class="ed-step-panel"><div class="ed-step-copy"><h2>Mise en page du catalogue</h2></div>'+
+    '<div class="ed-step-callout"><div><strong>BAT '+nextRound(x)+' · '+(needsBrief?'En attente du brief':'En attente du PDF')+
+    '</strong><p>'+message+'</p></div>'+controls+'</div>'+archive+'</div>';
+}
+
+function canValidate(s,x,plan) {
+  return x.state==='En revue' && plan.round>=3 && plan.revision===x.revision && !x.review && !briefOutdated(s,x) &&
+    !(x.comments||[]).some(c=>c.revision===plan.revision&&!c.resolved);
+}
 export function reviewActions(v,action) {
   const {s,x,plan,reviewer}=v;
   if(reviewer || !plan)return '';
-  const latest=pdfProofs(x).at(-1),current=latest.revision===plan.revision && x.revision===plan.revision;
+  const latest=pdfProofs(x).at(-1),current=latest.revision===plan.revision;
   const stale=briefOutdated(s,x);
   return action('download-pdf','Télécharger le PDF')+(!s.op.closed?action('invite','Inviter des relecteurs'):'')+
-    (!s.op.closed && current && x.state==='En revue'?primary('decision','Demander une nouvelle version',x.id+'|En corrections'):'')+
-    (!s.op.closed && latest.revision===plan.revision && ['En corrections','En préparation'].includes(x.state) && !stale?
-      primary('proof-upload','Déposer le PDF du BAT '+nextRound(x),x.id):'')+
-    (current && ['En revue','Validé','Remis'].includes(x.state) && latest.round>=3?link(productionRoute(x,'validation',1),'Ouvrir la validation','quiet'):'');
+    (!s.op.closed && current && plan.revision===x.revision && x.state==='En revue'?command('decision','Demander une nouvelle version',x.id+'|En corrections',false):'')+
+    (!s.op.closed && current && ['En corrections','En préparation'].includes(x.state) && !stale?
+      command('proof-upload','Déposer le PDF du BAT '+nextRound(x),x.id):'')+
+    (!s.op.closed && canValidate(s,x,plan)?command('decision','Valider pour '+(isPrint(s,x)?'impression':'diffusion'),x.id+'|Validé'):'')+
+    (!s.op.closed && completed(x) && !hasApprovedPdf(s,x)?reopen(x):'');
 }

@@ -1,8 +1,8 @@
-import {sourceCatalogue,productFamily,isDigitalCatalogue} from '../server/catalogue.mjs?v=20261129.3';
+import {sourceCatalogue,productFamily,isDigitalCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.7';
 import {mountProof,proofBytes} from './proof-file.mjs?v=20261129.5';
-import {compose,pdfProofs,photo,visuals} from '../server/edition.mjs?v=20261129.5';
-import {esc,euros,link,route,priorityNames} from './views.mjs?v=20261129.5';
-import {productionLabels,productionRoute,productionStage,timeline,briefDownload,stageContent,reviewActions} from './production-steps.mjs?v=20261129.5';
+import {compose,pdfProofs,photo,visuals} from '../server/edition.mjs?v=20261129.7';
+import {esc,euros,link,route,priorityNames} from './views.mjs?v=20261129.7';
+import {productionLabels,productionRoute,productionStage,hasApprovedPdf,timeline,versionContext,briefDetails,briefDownload,stageContent,reviewActions} from './production-steps.mjs?v=20261129.7';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const round=v=>Math.round(v*100)/100;
@@ -31,16 +31,18 @@ export function editorController({context,save,api,notify,render}) {
   function current(){
     const ctx=context(),q=new URLSearchParams(location.hash.split('?')[1]),reviewer=ctx?.role==='relecteur';
     const stage=q.get('atelier');
-    if(!ctx||(!reviewer&&stage!=='suivi'&&!Object.hasOwn(productionLabels,stage)))return null;
+    if(!ctx||(!reviewer&&!['suivi','brief'].includes(stage)&&!Object.hasOwn(productionLabels,stage)))return null;
     const s=ctx.state,x=reviewer?s.supports[0]:s.supports?.find(y=>y.id===q.get('id'));
     if(!x)return null;
-    const mode=reviewer?'bat':stage==='suivi'?productionStage(s,x):stage;
+    const requested=stage==='suivi'?productionStage(s,x):stage;
+    const mode=reviewer || requested==='brief' || (requested==='validation'&&!hasApprovedPdf(s,x)) ? 'bat' : requested;
     const proofs=mode==='bat'?pdfProofs(x):[];
     const plan=mode==='bat'?(proofs.find(p=>p.revision===Number(q.get('revision')))||proofs.at(-1)):
       ['fer','apercu'].includes(mode)?compose(s,x):null;
     const page=clamp(Math.trunc(Number(q.get('page')))||1,1,plan?.pages||1);
     const rev=mode==='bat'?plan?.revision:x.revision;
-    return {s,x,mode,plan,page,rev,reviewer,locked:mode==='apercu'||!!s.op.closed||['Validé','Remis'].includes(x.state)||rev!==x.revision};
+    return {s,x,mode,plan,page,rev,reviewer,showBrief:stage==='brief'||q.get('brief')==='1',
+      locked:mode==='apercu'||!!s.op.closed||['Validé','Remis'].includes(x.state)||rev!==x.revision};
   }
   const url=(v,mode,page,revision)=>productionRoute(v.x,mode,page,revision);
   function panel(v) {
@@ -93,18 +95,21 @@ export function editorController({context,save,api,notify,render}) {
     }selection='';note='';reply='';anchor=null;activeThread='';invite='';draftId='';replyId='';last=id;}
     const source=sourceCatalogue(s,x), editing=mode==='fer', preview=mode==='apercu';
     const versions=mode==='bat'?pdfProofs(x):[];
+    const versionProof=mode==='validation'?pdfProofs(x).at(-1):plan;
     const threads=(x.comments||[]).filter(c=>c.revision===rev);
     const pins=editing||preview?'':threads.filter(c=>c.page===page).map(c=>'<button class="ed-pin '+(c.resolved?'resolved ':'')+(activeThread===c.id?'active':'')+'" style="left:'+c.x+'%;top:'+c.y+'%" data-ed="focus" data-id="'+esc(c.id)+'" aria-label="Commentaire '+((x.comments||[]).indexOf(c)+1)+'">'+((x.comments||[]).indexOf(c)+1)+'</button>').join('');
     const sourceLabel=mode==='bat' && plan?'PDF déposé · BAT '+plan.round:'Composition Studio';
     const correction=mode==='bat' && !reviewer && x.state==='En corrections' && x.history?.findLast(h=>h.decision==='En corrections')?.comment;
-    const toolbar=editing?(isDigitalCatalogue(x)?link(url(v,'apercu',page),'Aperçu E-catalogue','quiet'):'')+
+    const toolbar=editing?(source || isDigitalCatalogue(x) || x.pages>1 ? link(url(v,'apercu',page),productionLabels.apercu,'quiet'):'')+
       (!locked?action('brief',x.layoutBrief?'Actualiser le brief':'Transmettre le brief'):''):
       preview?link(url(v,'fer',page),'Revenir à la composition','quiet'):mode==='bat'?reviewActions(v,action):'';
     return '<section class="ed-work" aria-label="'+productionLabels[mode]+'"><header class="ed-header"><div>'+
       (!reviewer?link(route('production',{id:x.id,page}),'← Dossier du support','quiet'):'<small>Accès relecteur</small>')+
-      '<h1>'+esc(x.name)+'</h1><p>'+esc(s.op.title)+(plan?' · '+plan.pages+' page'+(plan.pages>1?'s':''):'')+' · '+esc(x.state)+'</p></div><div class="ed-tools">'+
+      '<h1>'+esc(productionSupportName(s,x))+'</h1><p>'+esc(s.op.title)+(plan?' · '+plan.pages+' page'+(plan.pages>1?'s':''):'')+' · '+esc(x.state)+'</p>'+
+      '<p class="ed-version-context">'+esc(versionContext(s,x,versionProof))+'</p></div><div class="ed-tools">'+
       StudioNavigation.focusButton()+toolbar+'</div></header>'+(!reviewer?timeline(v):'')+
-      (!plan?stageContent(v,action,source):
+      (mode==='bat'?briefDetails(v,action):'')+
+      (!plan?stageContent(v,source):
       (correction?'<div class="ed-review-message">Nouvelle version demandée · '+esc(correction)+'</div>':'')+
       (invite?'<div class="ed-share">'+field('Lien de relecture de ce support','<input readonly data-invite value="'+esc(invite)+'">')+action('copy','Copier le lien')+'</div>':'')+
       '<div class="ed-desk'+(preview?' ed-preview':'')+'"><aside class="ed-pages"><h3>Pages</h3><nav aria-label="Pages du support">'+Array.from({length:plan.pages},(_,i)=>{const n=i+1;return '<a class="ed-thumb" href="'+esc(url(v,mode,n,editing?null:rev))+'" '+(n===page?'aria-current="page"':'')+' aria-label="Page '+n+' · '+esc(pageLabel(source,n))+'"><span class="ed-mini" aria-hidden="true">'+visual(plan,source,n,'',true)+'</span><b>'+String(n).padStart(2,'0')+'</b><small>'+esc(pageLabel(source,n))+'</small>'+(mode==='bat'&&threads.some(c=>c.page===n&&!c.resolved)?'<span class="ed-note-count">'+threads.filter(c=>c.page===n&&!c.resolved).length+' à corriger</span>':'')+'</a>'}).join('')+'</nav>'+(editing&&!locked?action('page','Ajouter une page'):'')+'</aside>'+
@@ -191,9 +196,9 @@ export function editorController({context,save,api,notify,render}) {
       if(k==='text'){const block='txt-'+crypto.randomUUID();if(await write(v,'layout',{step:'text',block,text:'Votre texte',page:v.page,x:8,y:8,w:55,h:12})){selection=block;redraw();const input=document.querySelector('.ed-properties input[name="text"]');input?.focus();input?.select();}return;}
       if(k==='remove'){if(await write(v,'layout',{step:'remove',block:selection})){selection='';redraw();}return;}
       if(k==='brief'){
-        if(await write(v,'submitBrief',{})){notify('Le brief est disponible dans le dossier.');location.hash=url(v,'brief',1);}return;
+        if(await write(v,'submitBrief',{})){notify('Le brief est disponible dans le dossier.');location.hash=url(v,'bat',1)+'&brief=1';}return;
       }
-      if(k==='download-brief'){briefDownload(v.x);return;}
+      if(k==='download-brief'){briefDownload(v.s,v.x);return;}
       if(k==='download-pdf'){
         const plan=v.plan || pdfProofs(v.x).at(-1);
         const file=await api('/file',{id:plan.attachment.id});
