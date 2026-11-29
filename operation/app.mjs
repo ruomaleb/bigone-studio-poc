@@ -1,14 +1,14 @@
-import {isSupportTypology, supportTypologies} from '../server/support-typologies.mjs?v=20261129.6';
-import {supportMatrix,assignmentChanges} from './support-matrix.mjs?v=20261129.6';
+import {isSupportTypology, supportTypologies} from '../server/support-typologies.mjs?v=20261129.8';
+import {supportMatrix,assignmentChanges} from './support-matrix.mjs?v=20261129.8';
 import {kitOptions} from '../server/kit.mjs?v=20261129.3';
 import {operationCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.7';
 import {isBricoDemo,versionLabel,versionOptions} from '../server/brico.mjs?v=20261129.3';
 import {shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261129.3';
-import {monitor} from './monitor.mjs?v=20261129.3';
-import {editorController} from './editor.mjs?v=20261129.7';
+import {monitor} from './monitor.mjs?v=20261129.8';
+import {editorController} from './editor.mjs?v=20261129.8';
 import {productionLabels,productionRoute} from './production-steps.mjs?v=20261129.7';
 import {countPdfPages} from './proof-file.mjs?v=20261129.5';
-import {nextRound,pdfLimit} from '../server/edition.mjs?v=20261129.7';
+import {nextRound,pdfLimit,posterOffers} from '../server/edition.mjs?v=20261129.8';
 import {axes, matches, targetPlan, participantsOf, projectCatalog} from '../server/targeting.mjs';
 import {
   blank,
@@ -18,7 +18,7 @@ import {
   impactedVersions,
   commonPlan,
   localVariantPrices
-} from '../server/model.mjs?v=20261129.7';
+} from '../server/model.mjs?v=20261129.8';
 import {
   esc,
   info,
@@ -37,7 +37,7 @@ import {
   checks,
   filterStores,
   euros
-} from './views.mjs?v=20261129.7';
+} from './views.mjs?v=20261129.8';
 import {
   setupChat
 } from './chat.mjs?v=20261129.3';
@@ -530,6 +530,20 @@ init();
         });
         location.hash = isFlow ? '#flux' : route('supports',{typologie:type ? typology : ''});
       }, 'Enregistrer le dispositif');
+  }
+  if (a === 'derive-posters') {
+    const [sourceId,index]=id.split('|'), page=Number(index);
+    const source=s.supports.find(x=>x.id===sourceId);
+    if(!source)throw Error('Catalogue introuvable.');
+    const options=posterOffers(s,source,page).map(x=>[x.id,x.name]);
+    return modal('Décliner en affiches A1', '<p>Une affiche par produit, avec son visuel, son prix et les dates de l’opération.</p>'+
+      '<fieldset><legend>Produits de la page '+page+' · 3 maximum</legend>'+checks('products',options,options.slice(0,3).map(([id])=>id))+'</fieldset>',async form=>{
+      const products=form.getAll('products');
+      await save('derivePosters',{id:sourceId,page,products},false);
+      const result=ctx.state.supports.find(x=>x.posterSource?.id===sourceId && x.posterSource.page===page &&
+        x.posterSource.products.length===products.length && x.posterSource.products.every(id=>products.includes(id)));
+      location.hash=productionRoute(result,'fer',1);
+    },'Créer les affiches');
   }
   if (a === 'historic-flow') {
     const [fid, index] = id.split('|');
