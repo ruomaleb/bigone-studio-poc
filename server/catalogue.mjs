@@ -52,6 +52,10 @@ export function isDigitalCatalogue(support) {
   return support.type === 'E-catalogue' || /^e-catalogue\b/i.test(support.name);
 }
 
+export function productionSupportName(state,support) {
+  return support.id === 'bd-ecatalogue' ? 'Catalogue imprimé ' + state.op.title : support.name;
+}
+
 const oldPackshots = {
   's49-08':'emmental', 's49-09':'cafe', 's49-05':'champagne'
 };

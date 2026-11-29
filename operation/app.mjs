@@ -1,14 +1,14 @@
 import {isSupportTypology, supportTypologies} from '../server/support-typologies.mjs?v=20261129.6';
 import {supportMatrix,assignmentChanges} from './support-matrix.mjs?v=20261129.6';
 import {kitOptions} from '../server/kit.mjs?v=20261129.3';
-import {operationCatalogue} from '../server/catalogue.mjs?v=20261129.3';
+import {operationCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.7';
 import {isBricoDemo,versionLabel,versionOptions} from '../server/brico.mjs?v=20261129.3';
 import {shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261129.3';
 import {monitor} from './monitor.mjs?v=20261129.3';
-import {editorController} from './editor.mjs?v=20261129.5';
-import {productionLabels,productionRoute} from './production-steps.mjs?v=20261129.5';
+import {editorController} from './editor.mjs?v=20261129.7';
+import {productionLabels,productionRoute} from './production-steps.mjs?v=20261129.7';
 import {countPdfPages} from './proof-file.mjs?v=20261129.5';
-import {nextRound,pdfLimit} from '../server/edition.mjs?v=20261129.5';
+import {nextRound,pdfLimit} from '../server/edition.mjs?v=20261129.7';
 import {axes, matches, targetPlan, participantsOf, projectCatalog} from '../server/targeting.mjs';
 import {
   blank,
@@ -18,7 +18,7 @@ import {
   impactedVersions,
   commonPlan,
   localVariantPrices
-} from '../server/model.mjs?v=20261129.6';
+} from '../server/model.mjs?v=20261129.7';
 import {
   esc,
   info,
@@ -37,7 +37,7 @@ import {
   checks,
   filterStores,
   euros
-} from './views.mjs?v=20261129.6';
+} from './views.mjs?v=20261129.7';
 import {
   setupChat
 } from './chat.mjs?v=20261129.3';
@@ -305,7 +305,7 @@ function render() {
   $('#main').classList.toggle('ed-main',!!atelier);
   if(atelier){
     if(ctx.role==='relecteur'){$('#bar').innerHTML='';$('#open-ai').hidden=true;$('#ai').hidden=true;}
-    document.title=productionLabels[atelier.mode]+' · '+atelier.x.name+' · BigOne Studio';
+    document.title=productionLabels[atelier.mode]+' · '+productionSupportName(atelier.s,atelier.x)+' · BigOne Studio';
     $('#main').innerHTML=editor.html(atelier);editor.mounted(atelier);StudioNavigation.filters($('#main'));
     if(productDialog.open)productDialog.close();
     if(ctx.role!=='relecteur')chat.render();
@@ -604,6 +604,7 @@ init();
       await save('support',{id:sid,step,note:d.get('note')});
       const x=ctx.state.supports.find(v=>v.id===sid);
       if(step==='Nouvelle révision' && current().q.has('atelier')) location.hash=productionRoute(x,'suivi',1);
+      if(step==='Validé' && current().q.has('atelier')) location.hash=productionRoute(x,'validation',1);
     }, 'Confirmer la décision')
   }
   if(a==='proof-upload'){
@@ -957,8 +958,13 @@ window.addEventListener('beforeunload', e => {
     e.returnValue = ''
   }
 });
-window.addEventListener('hashchange', () => {
-  if (ctx) render()
+window.addEventListener('hashchange', event => {
+  if (!ctx) return;
+  render();
+  const {page,q} = current();
+  if (page !== 'production' || !q.has('atelier')) return;
+  const previous = new URLSearchParams(new URL(event.oldURL).hash.split('?')[1]);
+  if (['id','atelier'].some(key => previous.get(key)!==q.get(key))) window.scrollTo({top:0,behavior:'instant'});
 });
 let checkingReview=false;
 async function updateReview(){

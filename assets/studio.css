@@ -560,6 +560,12 @@ body:has(#product-dialog[open]){overflow:hidden}
 .ed-review-message{padding:10px 16px;border-bottom:1px solid var(--ed-line);background:#fff5e8;color:#744212;font-size:13px}
 @media(max-width:950px){.ed-flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.ed-flow{padding:7px;gap:3px}.ed-flow a{padding:7px}.ed-flow small{font-size:10px}.ed-work:has(.ed-flow) .ed-desk{height:auto}}
+.ed-catalogue-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ed-disabled-tab{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;border:1px solid #e5e7ee;border-radius:7px;background:#f0f1f5;color:#626571}
+.ed-work .ed-version-context{margin-top:7px;color:#5129a8;font-weight:700}
+.ed-brief-details{padding:8px 16px;border-bottom:1px solid var(--ed-line);background:#faf9fd;font-size:13px}
+.ed-brief-details .actions{margin:0 0 12px}.ed-brief-details .ed-brief{margin:12px 0}
+@media(max-width:520px){.ed-catalogue-tabs a,.ed-disabled-tab{gap:4px;padding:6px 4px}.ed-catalogue-tabs .ed-step-number{width:18px;height:18px}.ed-catalogue-tabs strong{font-size:11px}}
 
 /* Dossier de production : engagements, épreuves digitales et suivi de remise. */
 .kit-intro,.kit-tabs,.kit-proofs{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
