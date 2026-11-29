@@ -1,4 +1,4 @@
-import {formats} from '../server/kit.mjs';
+import {formats} from '../server/kit.mjs?v=20261129.3';
 
 const palettes={sauge:['#dbe3ce','#213725'],sable:['#f2dfc6','#432f23'],lavande:['#e4dbf6','#38294c']};
 export async function drawOutput(canvas,spec) {

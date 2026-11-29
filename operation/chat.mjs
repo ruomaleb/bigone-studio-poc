@@ -2,7 +2,7 @@ import {
   esc,
   btn,
   tag
-} from './views.mjs?v=8';
+} from './views.mjs?v=20261129.3';
 const paths = {
   history: 'M20 12a8 8 0 1 1-2-5M12 7v5l3 2',
   new: 'M12 5v14M5 12h14',
@@ -72,11 +72,7 @@ export function setupChat(get, api, notify) {
       t = current(),
       s = ctx.state,
       shop = ctx.role === 'magasin',
-      questions = shop ? ['Quelle version est affectée à mon magasin ?', 'Quels produits puis-je retenir ?', 'Quels choix ai-je confirmés ?'] : s.op.id === 'bd-2704-deco' ? [
-        'À quelle page du catalogue se trouve le miroir Nina ?',
-        'Quels produits sont éligibles à chaque version de l’offre ?',
-        'Quels groupes de magasins reçoivent la version Ampoules LED ?'
-      ] : qs;
+      questions = shop ? ['Quelle version est affectée à mon magasin ?', 'Quels produits puis-je retenir ?', 'Quels choix ai-je confirmés ?'] : qs;
     pane.classList.toggle('wide', wide);
     let body;
     if (past) body = '<h3>Historique des conversations</h3>' + threads.slice().reverse().map(x => '<button class="suggest" data-thread="' + esc(x.id) + '">' + esc(x
@@ -99,7 +95,7 @@ export function setupChat(get, api, notify) {
       icon('history', 'Historique') + icon('new', 'Nouvelle conversation') + icon('wide', wide ? 'Réduire' : 'Agrandir') + icon('close', 'Fermer l’assistant') +
       '</div><div class="aititle">' + esc(t.messages[0]?.text || 'Nouvelle conversation') + '</div><div class="aibody">' + body + (busy ?
         '<p role="status">Lecture du dossier…</p>' : '') + '</div><div class="aifoot"><div class="small">Contexte · ' + tag(shop ? s.stores[0].name : s.op
-      .network) + ' ' + tag(s.op.id === 'u-2649-pbs' ? 'S49' : s.op.title) +
+      .network) + ' ' + tag(s.op.title) +
       '</div><form class="compose"><textarea rows="1" maxlength="600" aria-label="Question à l’assistant" placeholder="Posez une question sur cette opération">' +
       esc(draft) + '</textarea>' + icon('send', 'Envoyer', busy ? 'disabled' : '') +
       '</form><div class="small">Entrée pour envoyer · Maj + Entrée pour un retour à la ligne</div><small>Les réponses s’appuient sur les données enregistrées du dossier.</small> <button data-chat="help" class="quiet help">Aide</button></div>';

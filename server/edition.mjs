@@ -1,25 +1,19 @@
 // Positions are percentages of the printed page, independent of the browser viewport.
-import {bricoId, catalogueId} from './brico.mjs';
+import {sourceCatalogue,sourceProductMedia} from './catalogue.mjs?v=20261129.3';
 const check = (ok, message, status = 422) => {
   if (!ok) throw Object.assign(new Error(message), {status});
 };
 const stamp = () => new Date().toISOString();
 const bounded = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
 const short = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= max;
-export const isCatalogue = (s, x) => s.op.id === bricoId && x.id === catalogueId;
+function productMedia(s,p) {
+  return Array.isArray(p.media)?p.media.filter(m=>m && /^https:\/\//i.test(m.url)):sourceProductMedia(s,p);
+}
 export function photo(s,p) {
-  if (Array.isArray(p.media)) return p.media.find(m=>m?.kind==='image' && /^https:\/\//i.test(m.url))?.url || '';
-  if (s.op.id === bricoId && /^bd-(0[1-9]|1[0-9]|2[01])$/.test(p.id)) return '../assets/brico-deco/'+p.id+'.webp';
-  const demo = {'s49-08':'emmental','s49-09':'cafe','s49-05':'champagne'};
-  return s.op.id==='u-2649-pbs' && demo[p.id] ? '../assets/produits/'+demo[p.id]+'.webp' : '';
+  return productMedia(s,p).find(m=>m.kind==='image')?.url || '';
 }
 export function visuals(s,p) {
-  const assets=(p.media||[]).filter(m=>['image','logo'].includes(m.kind)&&/^https:\/\//i.test(m.url)).map(m=>({url:m.url,label:m.label||p.name}));
-  if(Array.isArray(p.media))return assets;
-  const image=photo(s,p);
-  if(image)assets.push({url:image,label:p.name});
-  if(s.op.id===bricoId && /^bd-\d{2}$/.test(p.id))assets.push({url:'../assets/brico-deco/logo-catalogue.webp',label:'Logo Nanotera'});
-  return assets;
+  return productMedia(s,p).filter(m=>['image','logo'].includes(m.kind)).map(m=>({url:m.url,label:m.label||p.name}));
 }
 export function compose(s,x) {
   const groups = new Map();
@@ -38,14 +32,15 @@ export function compose(s,x) {
       blocks.push({id:p.id,kind:'product',name:p.name,price:p.price,image:photo(s,p),page,x:box.x,y:box.y,w:box.w,h:box.h});
     });
   }
-  return {pages:x.pages,mode:'composition',covers:isCatalogue(s,x),blocks:[...blocks,...structuredClone(x.textBlocks||[]),...structuredClone(x.imageBlocks||[])]};
+  return {pages:x.pages,mode:'composition',coverPages:sourceCatalogue(s,x)?.coverPages||[],blocks:[...blocks,...structuredClone(x.textBlocks||[]),...structuredClone(x.imageBlocks||[])]};
 }
 export function proof(s,x,revision=x.revision) {
   const saved=(x.proofs||[]).find(p=>p.revision===revision);
   if (saved) return saved;
   if (revision!==x.revision) return null;
-  if (isCatalogue(s,x) && x.revision===1 && !x.attachment && (!x.file || x.file.endsWith('/brico-deco/catalogue.pdf'))) {
-    return {revision,pages:6,mode:'catalogue',blocks:[]};
+  const source=sourceCatalogue(s,x);
+  if (source?.originalProof && x.revision===1 && !x.attachment && (!x.file || x.file.endsWith(source.pdf.replace(/^\.\./,'')))) {
+    return {revision,pages:source.pages.length,mode:'catalogue',blocks:[]};
   }
   if(x.attachment || /^https:\/\//i.test(x.file||'')) {
     return {revision,pages:x.pages,mode:'file',file:x.attachment?'':x.file,attachment:x.attachment||null,blocks:[]};

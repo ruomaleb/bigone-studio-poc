@@ -559,6 +559,7 @@ body:has(#product-dialog[open]){overflow:hidden}
 .kit-proof{margin:0;flex:1;min-width:95px;text-align:center;font-weight:700}
 .kit-proof img{width:100%;height:310px;object-fit:contain;background:var(--soft);border-radius:6px}
 .kit-response{display:grid;gap:12px;max-width:640px}
+#support>fieldset{border:0;margin:0;padding:0;min-inline-size:0}
 .kit-response fieldset{border:1px solid var(--line);border-radius:7px;display:grid;gap:12px;padding:16px}
 .kit-year{border-left:3px solid var(--violet);padding:8px 14px;background:var(--violet-soft);margin:12px 0}
 .kit-gallery a{grid-template-columns:1.1fr 1fr;align-items:center;background:#e3eadb;overflow:hidden}

@@ -1,11 +1,22 @@
 // The production pilot uses the operation's offers and confirmed shop responses.
-import {photo} from './edition.mjs';
+import {photo} from './edition.mjs?v=20261129.3';
 import {participantsOf} from './targeting.mjs';
 
 export const formats = {
   carre: {name: 'Carré', width: 1080, height: 1080},
   vertical: {name: 'Vertical', width: 1080, height: 1920}
 };
+
+const originalKit = {
+  name:'Kit digital Gaia',
+  productName:'Gaia',
+  poster:{id:'lot-a3',name:'Affiches A3',units:10},
+  deliveryPrefix:'KIT-GAIA'
+};
+
+export function kitOptions(s) {
+  return s.kitOptions || {...originalKit,...s.kit?.options, product:s.kit?.product};
+}
 
 export function initPilot(s, blank) {
   s.stores = s.stores.filter(t => t.assigned === 'V1').slice(0, 6).map((t, i) => ({
@@ -30,6 +41,7 @@ export function initPilot(s, blank) {
 export function kitDemand(s) {
   const stores = participantsOf(s);
   const counts = {invited:stores.length, yes:0, no:0, waiting:0, shops:0, posters:0, budget:0};
+  const {poster}=kitOptions(s);
   const outputs = new Map();
   const issues = [];
   const product = s.products.find(p => p.id === s.kit.product);
@@ -38,7 +50,7 @@ export function kitDemand(s) {
     if (!r?.confirmed || r.review) { counts.waiting++; continue; }
     if (r.yn !== 'yes') { counts.no++; continue; }
     counts.yes++;
-    counts.posters += (r.counts?.['lot-a3'] || 0) * 10;
+    counts.posters += (r.counts?.[poster.id] || 0) * poster.units;
     if (r.media?.[1]) counts.budget += r.budget || 0;
     if (!r.kit && s.kitFrame?.kit!=='inclus') continue;
     counts.shops++;
@@ -100,7 +112,7 @@ export function changeKit(s, action, p, check) {
     });
     const last=k.deliveries.at(-1);
     if(last && JSON.stringify(files)===JSON.stringify(last.files)) return false;
-    k.deliveries.push({id:'KIT-GAIA-'+String(k.deliveries.length+1).padStart(2,'0'),at:new Date().toISOString(),files,receipt:''});
+    k.deliveries.push({id:kitOptions(s).deliveryPrefix+'-'+String(k.deliveries.length+1).padStart(2,'0'),at:new Date().toISOString(),files,receipt:''});
     return true;
   }
   if(action==='kit-receipt') {
