@@ -761,3 +761,24 @@ body:has(#product-dialog[open]){overflow:hidden}
 }
 
 .ed-desk.ed-preview { grid-template-columns: clamp(85px, 15vw, 220px) minmax(0, 1fr); }
+
+/* Affectations du dispositif */
+.support-list-actions,.support-matrix-filters form,.support-matrix-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.support-typologies .chip{cursor:pointer}.support-typologies .chip span{padding:1px 5px;border-radius:8px;background:#f0edf8;font-variant-numeric:tabular-nums}
+.support-matrix-filters,.support-matrix-filters form{align-items:end}
+.support-matrix-scroll{--matrix-product:230px;--matrix-support:150px;overflow:auto;max-height:min(62vh,650px);border:1px solid var(--line);border-radius:8px;scroll-padding:56px 0 0 var(--matrix-product)}
+.dossier .support-matrix-scroll table{table-layout:fixed;width:calc(var(--matrix-product) + var(--matrix-support)*var(--support-count));min-width:100%;border-collapse:separate;border-spacing:0}
+.dossier .support-matrix-scroll :is(th,td){padding:9px 10px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.support-matrix-scroll thead th{position:sticky;top:0;z-index:2;width:var(--matrix-support);text-align:center;overflow-wrap:anywhere}
+.support-matrix-scroll tr>th:first-child{position:sticky;left:0;width:var(--matrix-product);text-align:left;border-right:1px solid #cdd5e2;overflow-wrap:anywhere}
+.support-matrix-scroll thead tr>th:first-child{z-index:3}.support-matrix-scroll tbody tr>th:first-child{z-index:1;background:white}
+.support-matrix-scroll small{display:block;font-size:11px;font-weight:400;color:#626571}
+.dossier .support-matrix-scroll td{text-align:center;background:white;padding:0}
+.support-matrix-scroll td label{display:grid;place-items:center;min-height:42px;cursor:pointer}.support-matrix-scroll td label:has(:disabled){cursor:default}
+.support-matrix-scroll tbody tr:hover :is(td,th:first-child){background:#f5f5fb}
+.support-matrix-scroll .focused{background:#f4efff}
+.support-matrix-scroll input[type=checkbox]{width:17px;height:17px;accent-color:#7040d4;cursor:pointer;margin:0;vertical-align:middle}
+.support-matrix-scroll input:disabled{cursor:default}
+.support-matrix-actions{justify-content:flex-end;margin-top:14px;color:#626571}
+.support-matrix-actions button:disabled{opacity:.45;cursor:default}
+@media(max-width:620px){.support-matrix-scroll{--matrix-product:132px;--matrix-support:110px}}

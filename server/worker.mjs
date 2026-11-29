@@ -10,7 +10,7 @@ import {
   forRole,
   mutate,
   required
-} from './model.mjs?v=20261129.5';
+} from './model.mjs?v=20261129.6';
 import {
   answer
 } from './assistant.mjs';
@@ -100,7 +100,7 @@ async function dispatch(req, env) {
   const url = new URL(req.url),
     path = url.pathname;
   if (path === '/health') return {
-    version: '2026-11-29.5',
+    version: '2026-11-29.6',
     ok: true
   };
   required(req.method === 'POST', 'Méthode indisponible.', 405);
