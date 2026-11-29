@@ -32,7 +32,37 @@ const StudioNavigation = (() => {
     toggle.setAttribute('aria-expanded',String(open));
     toggle.setAttribute('aria-label',open?'Réduire le menu':'Déployer le menu');
   }
-  function draw(items,active,operation='') {
+  function operationMenu({title, choices, directory}) {
+    const picker = document.createElement('details');
+    picker.className = 'rail-operation';
+    picker.innerHTML = '<summary title="'+escape(title)+'" aria-label="Changer d’opération : '+escape(title)+'"><span>'+escape(title)+'</span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></summary><div class="rail-operation-options"><div data-operation-choices></div><a class="rail-operation-directory" href="'+escape(directory)+'">Toutes les opérations</a></div>';
+    const list = picker.querySelector('[data-operation-choices]');
+    function show(entries, fallback) {
+      list.innerHTML = entries.length
+        ? entries.map(({label,href})=>'<a href="'+escape(href)+'">'+escape(label)+'</a>').join('')
+        : '<p role="status">'+fallback+'</p>';
+    }
+    if (Array.isArray(choices)) {
+      show(choices,'Aucune autre opération.');
+    } else {
+      let loading = false, loaded = false;
+      picker.addEventListener('toggle',async () => {
+        if (!picker.open || loading || loaded) return;
+        loading = true;
+        show([],'Chargement des opérations…');
+        try {
+          show(await choices(),'Aucune autre opération.');
+          loaded = true;
+        } catch {
+          show([],'Liste indisponible.');
+        } finally {
+          loading = false;
+        }
+      });
+    }
+    return picker;
+  }
+  function draw(items,active,operation) {
     const side=rail(),expanded=side.classList.contains('expanded');
     const rows=items.map(({key,label,href,group})=>{
       const link='<a data-space href="'+escape(href)+'" title="'+escape(label)+'" aria-label="'+escape(label)+'"'+(key===active?' aria-current="page"':'')+'>'+icon(key)+'<span>'+escape(label)+'</span></a>';
@@ -42,8 +72,9 @@ const StudioNavigation = (() => {
       return '<div class="rail-space">'+link+toggle+'</div><div class="rail-children" role="group" aria-label="'+escape(label)+'" id="group-'+group.index+'"'+(group.open?'':' hidden')+'>'+children+'</div>';
     }).join('');
     side.innerHTML='<button class="rail-toggle" data-rail-toggle type="button" aria-controls="rail-links">'+icon('menu')+'<span>Menu Studio</span></button>'+
-      (operation?'<p class="rail-dossier">'+escape(operation)+'</p>':'')+'<nav id="rail-links" aria-label="Navigation principale">'+rows+'</nav>'+
+      '<nav id="rail-links" aria-label="Navigation principale">'+rows+'</nav>'+
       '<button type="button" class="rail-filter" aria-label="Filtres" data-rail-filters hidden>'+icon('filtres')+'<span>Filtres</span></button><div class="rail-context"></div>';
+    if(operation)side.querySelector('#rail-links').before(operationMenu(operation));
     expand(expanded);
   }
   function simpleSearch(page,spec) {
@@ -127,6 +158,8 @@ const StudioNavigation = (() => {
   document.addEventListener('click',e=>{
     const menu=document.getElementById('operation-settings');
     if(menu?.open&&(!menu.contains(e.target)||e.target.closest('a')))menu.open=false;
+    const picker=rail()?.querySelector('.rail-operation[open]');
+    if(picker&&!picker.contains(e.target))picker.open=false;
     const button=e.target.closest('[data-studio-focus]');
     if(button){focusMode(!document.body.classList.contains('studio-focus'));button.focus();return;}
     if(e.target.closest('[data-rail-toggle]'))return expand(!rail().classList.contains('expanded'));
@@ -137,6 +170,8 @@ const StudioNavigation = (() => {
     if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
     const menu=document.getElementById('operation-settings');
     if(menu?.open){menu.open=false;menu.querySelector('summary').focus();return;}
+    const picker=rail()?.querySelector('.rail-operation[open]');
+    if(picker){picker.open=false;picker.querySelector('summary').focus();return;}
     if(rail()?.classList.contains('expanded')){expand(false);rail().querySelector('[data-rail-toggle]').focus();}
     else if(document.body.classList.contains('studio-focus')){focusMode(false);document.querySelector('[data-studio-focus]')?.focus();}
   });
