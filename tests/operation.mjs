@@ -146,6 +146,9 @@ class Prepared {
   first() {
     return db.prepare(this.sql).get(...this.args)
   }
+  all() {
+    return {results:db.prepare(this.sql).all(...this.args)};
+  }
   run() {
     return {
       meta: db.prepare(this.sql).run(...this.args)
@@ -609,27 +612,55 @@ const baseRev=await serial(bricoToken);
 assert.equal((await edChange(bricoToken,'layout',box))[0],200);
 assert.equal((await edChange(bricoToken,'layout',{...box,x:60},baseRev))[0],409);
 assert.equal((await edChange(bricoToken,'layout',{...box,w:120}))[0],422);
-assert.equal((await edChange(bricoToken,'submitLayout',{id:bId}))[0],200);
+assert.equal((await edChange(bricoToken,'submitBrief',{id:bId}))[0],200);
+const [,withBrief]=await call('/read',bricoToken);
+const currentSupport=state=>state.supports.find(p=>p.id===bId);
+assert.equal(currentSupport(withBrief.state).layoutBrief.content.blocks.find(b=>b.id==='bd-06').x,15);
+assert.equal((await call('/review-invite',bricoToken,{id:bId}))[0],422);
+const pdf=readFileSync(new URL('../assets/brico-deco/catalogue.pdf',import.meta.url)).toString('base64');
+const deposit=async(name,content=pdf)=>call('/proof-upload',bricoToken,{id:bId,revision:await serial(bricoToken),name,pages:6,content});
+assert.equal((await deposit('invalide.pdf',Buffer.from('Un fichier qui ne contient pas un PDF.').toString('base64')))[0],422);
+const [firstPdf,bat1]=await deposit('Brico-deco-BAT1.pdf');
+assert.equal(firstPdf,200);
+const proof1=currentSupport(bat1.state).proofs.find(p=>p.round===1);
+assert.equal(proof1.blocks.length,0);
+assert(proof1.attachment.parts>1);
+assert.equal((await deposit('Brico-deco-doublon.pdf'))[0],409);
 const [,ticket]=await call('/review-invite',bricoToken,{id:bId});
 const [,limited]=await call('/read',ticket.key);
 assert.equal(limited.role,'relecteur');
 assert.deepEqual(Object.keys(limited.state).sort(),['op','supports']);
 assert.equal((await call('/file',ticket.key,{id:'outside'}))[0],403);
+assert.equal((await call('/file',ticket.key,{id:proof1.attachment.id+':01'}))[0],403);
+assert.equal((await call('/file',ticket.key,{id:proof1.attachment.id}))[1].content,pdf);
 assert.equal((await call('/review-invite',ticket.key,{id:bId}))[0],403);
 assert.equal((await edChange(ticket.key,'layout',box))[0],403);
-const note={id:bId,step:'add',noteId:crypto.randomUUID(),revision:2,page:2,x:27,y:42,author:'Relecture',text:'Vérifier le prix.'};
+const note={id:bId,step:'add',noteId:crypto.randomUUID(),revision:proof1.revision,page:2,x:27,y:42,author:'Relecture',text:'Vérifier le prix.'};
 assert.equal((await edChange(ticket.key,'annotation',{...note,id:'autre'}))[0],403);
 assert.equal((await edChange(ticket.key,'annotation',note))[0],200);
 const written=await serial(ticket.key);
 assert.equal((await edChange(ticket.key,'annotation',note))[0],200);
 assert.equal(await serial(ticket.key),written);
-assert.equal((await edChange(bricoToken,'support',{id:bId,step:'Validé'}))[0],422);
+const decidePdf=(step,note='')=>edChange(bricoToken,'support',{id:bId,step,note});
+assert.equal((await decidePdf('Validé'))[0],422);
 assert.equal((await edChange(bricoToken,'layout',{...box,x:31}))[0],200);
-assert.equal((await call('/read',ticket.key))[1].state.supports[0].proofs.find(p=>p.revision===2).blocks.find(b=>b.id==='bd-06').x,15);
-assert.equal((await edChange(bricoToken,'submitLayout',{id:bId}))[0],200);
-const [,reviewAfter]=await call('/read',ticket.key);
-assert.equal(reviewAfter.state.supports[0].revision,3);
-assert.equal(reviewAfter.state.supports[0].comments[0].revision,2);
-assert.equal(reviewAfter.state.supports[0].proofs.find(p=>p.revision===3).blocks.find(b=>b.id==='bd-06').x,31);
+assert.equal((await decidePdf('En corrections','Repositionner le bloc'))[0],200);
+assert.equal((await deposit('Brico-deco-BAT2.pdf'))[0],422);
+assert.equal((await edChange(bricoToken,'submitBrief',{id:bId}))[0],200);
+assert.equal((await deposit('Brico-deco-BAT2.pdf'))[0],200);
 assert.equal((await edChange(ticket.key,'annotation',{...note,noteId:crypto.randomUUID()}))[0],409);
-console.log('PASS BAT partagé limité au support, révisions figées, conflits concurrents et commentaires idempotents.');
+assert.equal((await decidePdf('Validé'))[0],422);
+assert.equal((await decidePdf('En corrections','Préparer le BAT final'))[0],200);
+assert.equal((await deposit('Brico-deco-BAT3.pdf'))[0],200);
+const [,reviewAfter]=await call('/read',ticket.key);
+const support=reviewAfter.state.supports[0];
+assert.deepEqual(support.proofs.map(p=>p.round),[1,2,3]);
+assert.equal(support.comments[0].revision,proof1.revision);
+assert.equal((await call('/file',ticket.key,{id:proof1.attachment.id}))[1].content,pdf);
+const newNote={...note,revision:support.revision,noteId:crypto.randomUUID()};
+assert.equal((await edChange(ticket.key,'annotation',newNote))[0],200);
+assert.equal((await decidePdf('Validé'))[0],422);
+assert.equal((await edChange(bricoToken,'annotation',{...newNote,step:'resolve',resolved:true}))[0],200);
+assert.equal((await decidePdf('Validé'))[0],200);
+assert.equal((await edChange(ticket.key,'annotation',{...newNote,noteId:crypto.randomUUID()}))[0],422);
+console.log('PASS composition et brief partagé, BAT 1 à 3 sur PDF, accès relecteur limité, historique et validation.');

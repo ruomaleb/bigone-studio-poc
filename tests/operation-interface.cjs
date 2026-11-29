@@ -7,6 +7,22 @@ const {
 } = require('node:url');
 const root = path.resolve(__dirname, '..'),
   api = 'https://bigone-studio-operations.github-46e.workers.dev';
+async function depositPdf(page,round) {
+  await page.getByRole('button',{name:'Déposer le PDF du BAT '+round,exact:true}).click();
+  const file=fs.readFileSync(path.join(root,'assets/brico-deco/catalogue.pdf'));
+  await page.getByLabel('PDF mis en page').setInputFiles({name:'Brico-déco BAT '+round+'.pdf',mimeType:'application/pdf',buffer:file});
+  await page.getByRole('button',{name:'Déposer et ouvrir la relecture'}).click();
+  await page.locator('#modal').waitFor({state:'hidden'});
+  await page.getByLabel('Version du BAT').locator('option:checked').filter({hasText:new RegExp('^BAT '+round+'$')}).waitFor({state:'attached'});
+  await page.locator('.ed-paper[data-proof-ready=true] canvas').waitFor();
+  assert.equal(await page.getByLabel('Version du BAT').locator('option:checked').textContent(),'BAT '+round);
+}
+async function requestPdf(page) {
+  await page.getByRole('button',{name:'Demander une nouvelle version',exact:true}).click();
+  await page.getByLabel('Commentaire de révision').fill('Corrections demandées sur la mise en page.');
+  await page.getByRole('button',{name:'Confirmer la décision'}).click();
+}
+
 async function checkWorkspaceStart(page) {
   const layout=await page.evaluate(()=>{
     const header=document.querySelector('.app-header,.mast').getBoundingClientRect();
@@ -144,7 +160,7 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       await record.getByText('1 pièce',{exact:true}).waitFor();
       await record.getByRole('button',{name:'Fermer la fiche produit'}).click();
       await p.getByRole('navigation',{name:'Espaces Studio'}).getByRole('link',{name:'Production'}).click();
-      await p.getByRole('row').filter({hasText:'E-catalogue Brico-déco'}).getByRole('link',{name:'Chemin de fer',exact:true}).click();
+      await p.getByRole('row').filter({hasText:'E-catalogue Brico-déco'}).getByRole('link',{name:'Ouvrir la production'}).click();
       await p.getByRole('link',{name:/^Page 2/}).click();
       const gaia=p.locator('.ed-paper [data-block="bd-03"]');
       assert.equal(await gaia.count(),0);
@@ -152,26 +168,28 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       await gaia.waitFor();
       await p.getByRole('link',{name:'Aperçu E-catalogue'}).click();
       await p.getByRole('region',{name:'Aperçu E-catalogue'}).locator('.ed-paper [data-block="bd-03"]').waitFor();
-      await p.getByRole('link',{name:'Chemin de fer',exact:true}).click();
-      await p.getByRole('button',{name:'Transmettre au BAT'}).click();
-      await gaia.click();
-      await p.getByLabel('Signature').fill('Centrale Nanotera');
-      await p.getByLabel('Correction demandée').fill('Agrandir le bloc Gaia.');
-      await p.getByRole('button',{name:'Publier le commentaire'}).click();
-      await p.getByText('Agrandir le bloc Gaia.',{exact:true}).waitFor();
-      await p.getByRole('link',{name:'Chemin de fer',exact:true}).click();
+      await p.getByRole('link',{name:/^Composition/}).click();
       await gaia.click();
       const width=p.getByLabel('Largeur (%)');
       await width.fill('40');
       await p.getByRole('button',{name:'Appliquer',exact:true}).click();
       await p.waitForFunction(()=>document.querySelector('.ed-paper [data-block="bd-03"]').style.width==='40%');
-      await p.getByRole('link',{name:'BAT collaboratif',exact:true}).click();
-      await p.getByRole('button',{name:'Marquer résolu'}).click();
-      await p.getByRole('link',{name:'Chemin de fer',exact:true}).click();
-      await p.getByRole('button',{name:'Transmettre au BAT'}).click();
-      await p.getByRole('button',{name:'Valider le BAT'}).click();
+      await p.getByRole('button',{name:'Transmettre le brief'}).click();
+      await p.getByRole('heading',{name:'Brief infographie',exact:true}).waitFor();
+      const brief=p.getByRole('button',{name:'Télécharger le brief'});
+      await brief.waitFor();
+      assert((await p.locator('.ed-brief').textContent()).includes('GAIA'));
+      await p.getByRole('link',{name:'Passer au dépôt du PDF'}).click();
+      await depositPdf(p,1);
+      assert.equal(await p.locator('.ed-paper [data-block]').count(),0);
+      await requestPdf(p);
+      await depositPdf(p,2);
+      await requestPdf(p);
+      await depositPdf(p,3);
+      await p.getByRole('link',{name:'Ouvrir la validation'}).click();
+      await p.getByRole('button',{name:'Valider pour impression'}).click();
       await p.getByRole('button',{name:'Confirmer la décision'}).click();
-      await p.locator('.ed-header').getByText(/Validé/).waitFor();
+      await p.getByRole('heading',{name:'Prêt à imprimer'}).waitFor();
       await p.getByRole('link',{name:'Flux',exact:true}).click();
       await p.getByRole('link',{name:/^Bonial · Version classique/}).click();
       await p.getByRole('button',{name:'Contrôler',exact:true}).click();
@@ -208,6 +226,9 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
     }
     first() {
       return db.prepare(this.q).get(...this.a)
+    }
+    all() {
+      return {results:db.prepare(this.q).all(...this.a)};
     }
     run() {
       return {
@@ -409,17 +430,20 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
     await paper.locator('.ed-text').filter({hasText:'Les miroirs Nanotera'}).waitFor();
     await p.reload();
     await paper.locator('.ed-text').filter({hasText:'Les miroirs Nanotera'}).waitFor();
-    await p.getByRole('button',{name:'Transmettre au BAT'}).click();
-    await p.locator('.ed-paper.reviewing').waitFor();
-    assert.equal(await p.getByLabel('Révision du BAT').inputValue(),'2');
-    await p.getByRole('button',{name:'Inviter un relecteur'}).click();
+    await p.getByRole('button',{name:'Transmettre le brief'}).click();
+    await p.getByRole('link',{name:'Passer au dépôt du PDF'}).click();
+    await depositPdf(p,1);
+    await p.locator('.ed-thumb').nth(1).click();
+    await p.locator('.ed-paper[data-proof-ready=true] canvas').waitFor();
+    await p.getByRole('button',{name:'Inviter des relecteurs'}).click();
     const invitation=await p.getByLabel('Lien de relecture de ce support').inputValue();
     const rev=await c.newPage();
     await rev.goto(invitation);
     await rev.getByText('Accès relecteur').waitFor();
     assert(await rev.locator('#operation-settings').isHidden());
-    assert.equal(await rev.getByRole('link',{name:'Chemin de fer',exact:true}).count(),0);
+    assert.equal(await rev.getByRole('link',{name:/^Composition/}).count(),0);
     await rev.locator('.ed-thumb').nth(1).click();
+    await rev.locator('.ed-paper[data-proof-ready=true] canvas').waitFor();
     await rev.locator('.ed-paper').click({position:{x:120,y:100}});
     await rev.getByLabel('Signature').fill('Relecture catalogue');
     await rev.getByLabel('Correction demandée').fill('Agrandir le prix du miroir Nina.');
@@ -436,21 +460,19 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
     if(process.env.STUDIO_SCREEN_DIR)await p.screenshot({path:process.env.STUDIO_SCREEN_DIR+'/bat-collaboratif.png'});
     await thread.getByRole('button',{name:'Marquer résolu'}).click();
     await thread.getByRole('button',{name:'Rouvrir'}).waitFor();
-    await p.getByLabel('Révision du BAT').selectOption('1');
-    await p.locator('.ed-paper img[src$="page-2.webp"]').waitFor();
-    assert.equal(await p.locator('.ed-thread').count(),0);
+    await requestPdf(p);
+    await depositPdf(p,2);
+    await p.getByLabel('Version du BAT').selectOption({label:'BAT 1'});
+    await p.locator('.ed-thumb').nth(1).click();
+    await p.locator('.ed-paper[data-proof-ready=true] canvas').waitFor();
+    assert.equal(await p.locator('.ed-thread').count(),1);
+    assert.equal(await p.getByLabel('Correction demandée').count(),0);
     await p.setViewportSize({width:390,height:844});
     assert(await p.locator('.ed-paper').evaluate(el=>el.getBoundingClientRect().width<=390));
     await p.setViewportSize({width:1850,height:914});
     await rev.close();
     console.log('PASS mise en page, déplacement et persistance, BAT révisé, commentaire géolocalisé, réponse à deux accès, résolution et archive');
-    const pdfWidth=await p.evaluate(async()=>{
-      const {mountProof}=await import('./proof-file.mjs');
-      const el=document.createElement('section');el.innerHTML='<div class="ed-file-layer"></div>';document.body.append(el);
-      await mountProof({mode:'file',file:'../assets/brico-deco/catalogue.pdf'},3,el);
-      const width=el.querySelector('canvas')?.width||0;el.remove();return width;
-    });
-    assert(pdfWidth>300,'Le BAT peut rendre une page de PDF avec ses vraies proportions');
+    assert(await p.locator('.ed-paper canvas').evaluate(canvas=>canvas.width>300));
 
     await p.goto(url + '?op=u-2649-pbs&assistant=1');
     await p.getByRole('heading', {

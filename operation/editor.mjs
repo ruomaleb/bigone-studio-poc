@@ -1,7 +1,8 @@
 import {sourceCatalogue,productFamily,isDigitalCatalogue} from '../server/catalogue.mjs?v=20261129.3';
-import {mountProof} from './proof-file.mjs';
-import {compose,proof,photo,visuals} from '../server/edition.mjs?v=20261129.3';
-import {esc,euros,link,route,priorityNames} from './views.mjs?v=20261129.3';
+import {mountProof,proofBytes} from './proof-file.mjs?v=20261129.5';
+import {compose,pdfProofs,photo,visuals} from '../server/edition.mjs?v=20261129.5';
+import {esc,euros,link,route,priorityNames} from './views.mjs?v=20261129.5';
+import {productionLabels,productionRoute,productionStage,timeline,briefDownload,stageContent,reviewActions} from './production-steps.mjs?v=20261129.5';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const round=v=>Math.round(v*100)/100;
@@ -15,7 +16,7 @@ function pageLabel(source,i){return source?.pages?.[i-1]?.label || 'Page '+i;}
 function visual(plan,source,n,selected,mini=false,editable=false) {
   const art=(plan.mode==='catalogue' || (plan.coverPages||source?.coverPages||[]).includes(n)) && source?.pages?.[n-1]?.image;
   const blocks=plan.blocks.filter(b=>b.page===n);
-  if(plan.mode==='file')return mini?'<span class="ed-file-mini">BAT</span>':'<div class="ed-file-layer">Chargement du fichier…</div>';
+  if(plan.mode==='file')return mini?'<span class="ed-file-mini" data-thumbnail="'+n+'">PDF</span>':'<div class="ed-file-layer" role="status">Chargement du PDF…</div>';
   const contents=blocks.map(b=>{
     const picked=b.id===selected && !mini;
     return '<div class="ed-block ed-'+(b.kind==='text'?'text':b.kind==='image'?'image':'offer')+(picked?' picked':'')+'" style="'+rect(b)+'" data-block="'+esc(b.id)+'" '+(editable?'role="button" tabindex="0" aria-label="'+esc(b.name)+' · déplacer le bloc"':'')+'>'+
@@ -29,15 +30,19 @@ export function editorController({context,save,api,notify,render}) {
   try{author=localStorage.getItem('studio.bat.signature')||'';}catch{}
   function current(){
     const ctx=context(),q=new URLSearchParams(location.hash.split('?')[1]),reviewer=ctx?.role==='relecteur';
-    if(!ctx||(!reviewer&&!['fer','bat','apercu'].includes(q.get('atelier'))))return null;
+    const stage=q.get('atelier');
+    if(!ctx||(!reviewer&&stage!=='suivi'&&!Object.hasOwn(productionLabels,stage)))return null;
     const s=ctx.state,x=reviewer?s.supports[0]:s.supports?.find(y=>y.id===q.get('id'));
     if(!x)return null;
-    const mode=reviewer?'bat':q.get('atelier'),rev=mode==='bat'?Number(q.get('revision'))||x.revision:x.revision;
-    const plan=mode==='bat'?proof(s,x,rev)||proof(s,x):compose(s,x);
-    const page=clamp(Math.trunc(Number(q.get('page')))||1,1,plan.pages);
-    return {s,x,mode,plan,page,rev:mode==='bat'?plan.revision:rev,reviewer,locked:mode==='apercu'||!!s.op.closed||['Validé','Remis'].includes(x.state)||rev!==x.revision};
+    const mode=reviewer?'bat':stage==='suivi'?productionStage(s,x):stage;
+    const proofs=mode==='bat'?pdfProofs(x):[];
+    const plan=mode==='bat'?(proofs.find(p=>p.revision===Number(q.get('revision')))||proofs.at(-1)):
+      ['fer','apercu'].includes(mode)?compose(s,x):null;
+    const page=clamp(Math.trunc(Number(q.get('page')))||1,1,plan?.pages||1);
+    const rev=mode==='bat'?plan?.revision:x.revision;
+    return {s,x,mode,plan,page,rev,reviewer,locked:mode==='apercu'||!!s.op.closed||['Validé','Remis'].includes(x.state)||rev!==x.revision};
   }
-  const url=(v,mode,page,revision)=>route('production',{id:v.x.id,atelier:mode,page,revision});
+  const url=(v,mode,page,revision)=>productionRoute(v.x,mode,page,revision);
   function panel(v) {
     const {s,x,page,plan,reviewer,locked,rev}=v;
     if(v.mode==='fer'){
@@ -87,28 +92,32 @@ export function editorController({context,save,api,notify,render}) {
       rayon=rayons.length===1?rayons[0]:'';category='';filter='';
     }selection='';note='';reply='';anchor=null;activeThread='';invite='';draftId='';replyId='';last=id;}
     const source=sourceCatalogue(s,x), editing=mode==='fer', preview=mode==='apercu';
-    const modes=[['fer','Chemin de fer'],...(isDigitalCatalogue(x)||preview?[['apercu','Aperçu E-catalogue']]:[]),['bat','BAT collaboratif']];
-    const revisions=[...new Set([x.revision,...(x.proofs||[]).map(p=>p.revision)])].sort((a,b)=>b-a);
+    const versions=mode==='bat'?pdfProofs(x):[];
     const threads=(x.comments||[]).filter(c=>c.revision===rev);
     const pins=editing||preview?'':threads.filter(c=>c.page===page).map(c=>'<button class="ed-pin '+(c.resolved?'resolved ':'')+(activeThread===c.id?'active':'')+'" style="left:'+c.x+'%;top:'+c.y+'%" data-ed="focus" data-id="'+esc(c.id)+'" aria-label="Commentaire '+((x.comments||[]).indexOf(c)+1)+'">'+((x.comments||[]).indexOf(c)+1)+'</button>').join('');
-    const sourceLabel=plan.mode==='catalogue'?'Catalogue original':plan.sent?'Mise en page transmise':plan.mode==='file'?'Fichier de production':'Composition Studio';
-    return '<section class="ed-work" aria-label="'+(editing?'Chemin de fer':preview?'Aperçu E-catalogue':'BAT collaboratif')+'"><header class="ed-header"><div>'+
+    const sourceLabel=mode==='bat' && plan?'PDF déposé · BAT '+plan.round:'Composition Studio';
+    const correction=mode==='bat' && !reviewer && x.state==='En corrections' && x.history?.findLast(h=>h.decision==='En corrections')?.comment;
+    const toolbar=editing?(isDigitalCatalogue(x)?link(url(v,'apercu',page),'Aperçu E-catalogue','quiet'):'')+
+      (!locked?action('brief',x.layoutBrief?'Actualiser le brief':'Transmettre le brief'):''):
+      preview?link(url(v,'fer',page),'Revenir à la composition','quiet'):mode==='bat'?reviewActions(v,action):'';
+    return '<section class="ed-work" aria-label="'+productionLabels[mode]+'"><header class="ed-header"><div>'+
       (!reviewer?link(route('production',{id:x.id,page}),'← Dossier du support','quiet'):'<small>Accès relecteur</small>')+
-      '<h1>'+esc(x.name)+'</h1><p>'+esc(s.op.title)+' · '+plan.pages+' page'+(plan.pages>1?'s':'')+' · '+esc(x.state)+(editing&&x.layoutDirty?' · Mise en page modifiée':'')+'</p></div><div class="ed-tools">'+
-      StudioNavigation.focusButton()+(!reviewer?'<nav aria-label="Modes du support">'+modes.map(([m,l])=>'<a href="'+esc(url(v,m,page))+'" '+(m===mode?'aria-current="page"':'')+'>'+l+'</a>').join('')+'</nav>':'')+
-      (editing&&!locked?action('submit','Transmettre au BAT'):!editing&&!preview&&!reviewer&&!s.op.closed?action('invite','Inviter un relecteur'):'')+(!editing&&!preview&&!reviewer&&!locked&&x.state==='En revue'?['En corrections','Validé'].map((step,i)=>'<button type="button" class="ed-btn" data-do="decision" data-id="'+esc(x.id+'|'+step)+'">'+(i?'Valider le BAT':'Demander des corrections')+'</button>').join(''):'')+'</div></header>'+
+      '<h1>'+esc(x.name)+'</h1><p>'+esc(s.op.title)+(plan?' · '+plan.pages+' page'+(plan.pages>1?'s':''):'')+' · '+esc(x.state)+'</p></div><div class="ed-tools">'+
+      StudioNavigation.focusButton()+toolbar+'</div></header>'+(!reviewer?timeline(v):'')+
+      (!plan?stageContent(v,action,source):
+      (correction?'<div class="ed-review-message">Nouvelle version demandée · '+esc(correction)+'</div>':'')+
       (invite?'<div class="ed-share">'+field('Lien de relecture de ce support','<input readonly data-invite value="'+esc(invite)+'">')+action('copy','Copier le lien')+'</div>':'')+
       '<div class="ed-desk'+(preview?' ed-preview':'')+'"><aside class="ed-pages"><h3>Pages</h3><nav aria-label="Pages du support">'+Array.from({length:plan.pages},(_,i)=>{const n=i+1;return '<a class="ed-thumb" href="'+esc(url(v,mode,n,editing?null:rev))+'" '+(n===page?'aria-current="page"':'')+' aria-label="Page '+n+' · '+esc(pageLabel(source,n))+'"><span class="ed-mini" aria-hidden="true">'+visual(plan,source,n,'',true)+'</span><b>'+String(n).padStart(2,'0')+'</b><small>'+esc(pageLabel(source,n))+'</small>'+(mode==='bat'&&threads.some(c=>c.page===n&&!c.resolved)?'<span class="ed-note-count">'+threads.filter(c=>c.page===n&&!c.resolved).length+' à corriger</span>':'')+'</a>'}).join('')+'</nav>'+(editing&&!locked?action('page','Ajouter une page'):'')+'</aside>'+
-      '<section class="ed-stage"><div class="ed-stagebar"><strong>Page '+page+' <small>/ '+plan.pages+'</small></strong><span>'+esc(pageLabel(source,page))+'</span>'+
-      (mode==='bat'?'<select aria-label="Révision du BAT" data-filter="revision">'+revisions.map(r=>option(r,'BAT R'+r,rev)).join('')+'</select>':'')+'<div class="ed-zoom">'+action('zoom-out','−','aria-label="Réduire le zoom"')+action('fit',Math.round(zoom*100)+' %','aria-label="Ajuster à la page"')+action('zoom-in','+','aria-label="Agrandir le zoom"')+'</div></div>'+
+      '<section class="ed-stage"><div class="ed-stagebar"><strong>Page '+page+' <small>/ '+plan.pages+'</small></strong><span>'+esc(mode==='bat'?plan.attachment.name:pageLabel(source,page))+'</span>'+
+      (mode==='bat'?'<select aria-label="Version du BAT" data-filter="revision">'+versions.map(p=>option(p.revision,'BAT '+p.round,rev)).join('')+'</select>':'')+'<div class="ed-zoom">'+action('zoom-out','−','aria-label="Réduire le zoom"')+action('fit',Math.round(zoom*100)+' %','aria-label="Ajuster à la page"')+action('zoom-in','+','aria-label="Agrandir le zoom"')+'</div></div>'+
       '<div class="ed-board" style="--ed-zoom:'+zoom+'"><div class="ed-paper '+(editing?'editing':preview?'previewing':'reviewing')+'" aria-label="Page de travail '+page+'" tabindex="0">'+visual(plan,source,page,editing?selection:'',false,editing&&!locked)+pins+
       (anchor&&mode==='bat'?'<span class="ed-pin draft" style="left:'+anchor.x+'%;top:'+anchor.y+'%">+</span>':'')+'</div></div>'+
       '<footer>'+ (editing?'Glissez un produit sur la page. Sélectionnez un bloc pour le déplacer ou le redimensionner.':preview?'Aperçu de la composition':esc(sourceLabel)+' · '+(locked?'Consultation':'Cliquez sur la page pour ancrer une correction.'))+
-      (plan.mode==='file'&&plan.file?' <a target="_blank" rel="noopener" href="'+esc(plan.file)+'">Ouvrir le fichier ↗</a>':'')+(source?.pdf&&source.pages?.[page-1]?' <a href="'+esc(source.pdf)+'#page='+page+'" target="_blank" rel="noopener">PDF source ↗</a>':'')+'</footer></section>'+
-      (preview?'':'<aside class="ed-side">'+panel(v)+'</aside>')+'</div></section>';
+      (mode!=='bat'&&source?.pdf&&source.pages?.[page-1]?' <a href="'+esc(source.pdf)+'#page='+page+'" target="_blank" rel="noopener">PDF de référence ↗</a>':'')+'</footer></section>'+
+      (preview?'':'<aside class="ed-side">'+panel(v)+'</aside>')+'</div>')+'</section>';
   }
   function mounted(v){
-    if(v.plan.mode==='file')mountProof(v.plan,v.page,document.querySelector('.ed-paper'),api);
+    if(v.plan?.mode==='file')mountProof(v.plan,v.page,document.querySelector('.ed-paper'),api);
   }
   function redraw(){const root=document.querySelector('.ed-work'),v=current();if(root&&v){const scrollers=['.ed-pages','.ed-bin','.ed-side'];const pos=scrollers.map(q=>root.querySelector(q)?.scrollTop||0);root.outerHTML=html(v);mounted(v);scrollers.forEach((q,i)=>{const el=document.querySelector(q);if(el)el.scrollTop=pos[i];});}}
   function showPanel(){const el=document.querySelector('.ed-side'),v=current();if(v&&el)el.innerHTML=panel(v);}
@@ -181,7 +190,17 @@ export function editorController({context,save,api,notify,render}) {
       if(k==='page'){if(await write(v,'layout',{step:'page'}))location.hash=url(v,'fer',v.x.pages+1);return;}
       if(k==='text'){const block='txt-'+crypto.randomUUID();if(await write(v,'layout',{step:'text',block,text:'Votre texte',page:v.page,x:8,y:8,w:55,h:12})){selection=block;redraw();const input=document.querySelector('.ed-properties input[name="text"]');input?.focus();input?.select();}return;}
       if(k==='remove'){if(await write(v,'layout',{step:'remove',block:selection})){selection='';redraw();}return;}
-      if(k==='submit'){if(await write(v,'submitLayout',{})){notify('La mise en page est disponible en relecture.');location.hash=url(v,'bat',v.page);}return;}
+      if(k==='brief'){
+        if(await write(v,'submitBrief',{})){notify('Le brief est disponible dans le dossier.');location.hash=url(v,'brief',1);}return;
+      }
+      if(k==='download-brief'){briefDownload(v.x);return;}
+      if(k==='download-pdf'){
+        const plan=v.plan || pdfProofs(v.x).at(-1);
+        const file=await api('/file',{id:plan.attachment.id});
+        const href=URL.createObjectURL(new Blob([proofBytes(file.content)],{type:file.mime}));
+        const a=document.createElement('a');a.href=href;a.download=file.name;a.click();
+        setTimeout(()=>URL.revokeObjectURL(href),2000);return;
+      }
       if(k==='focus'||k==='reply'){activeThread=id;reply='';replyId='';redraw();const card=[...document.querySelectorAll('.ed-thread')].find(el=>el.dataset.thread===id);if(k==='reply')card?.querySelector('textarea')?.focus();else card?.scrollIntoView({block:'nearest'});return;}
       if(k==='resolve'){const c=v.x.comments.find(c=>c.id===id);if(await write(v,'annotation',{step:'resolve',noteId:id,page:v.page,revision:v.rev,resolved:!c.resolved}))redraw();return;}
       if(k==='invite'){const res=await api('/review-invite',{id:v.x.id});const u=new URL(location.href);u.search=new URLSearchParams({op:v.s.op.id,relecture:v.x.id});u.hash='acces='+res.key;invite=u.href;redraw();document.querySelector('[data-invite]')?.select();return;}
@@ -195,6 +214,7 @@ export function editorController({context,save,api,notify,render}) {
       for(const k of ['x','y','w','h'])values[k]=Number(data.get(k));
       if(data.has('text'))values.text=data.get('text');
       if(await write(v,'layout',{step:'place',...values}))redraw();return;}
+    if(type==='note' && document.querySelector('.ed-paper')?.dataset.proofReady!=='true'){notify('Attendez l’affichage du PDF pour commenter.');return;}
     if(!author.trim()){notify('Indiquez votre signature.');document.querySelector('[data-draft="author"]')?.focus();return;}
     const add=type==='note',sent=await write(v,'annotation',{step:add?'add':'reply',page:v.page,revision:v.rev,author:author.trim(),text:(add?note:reply).trim(),noteId:add?(draftId||=crypto.randomUUID()):activeThread,...(add?(anchor||{x:50,y:50}):{replyId:replyId||=crypto.randomUUID()})});
     if(sent){if(add){activeThread=draftId;note='';anchor=null;draftId='';}else {reply='';replyId='';}redraw();notify('Commentaire enregistré.');}
