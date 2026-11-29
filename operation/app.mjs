@@ -1,3 +1,5 @@
+import {isSupportTypology, supportTypologies} from '../server/support-typologies.mjs?v=20261129.6';
+import {supportMatrix,assignmentChanges} from './support-matrix.mjs?v=20261129.6';
 import {kitOptions} from '../server/kit.mjs?v=20261129.3';
 import {operationCatalogue} from '../server/catalogue.mjs?v=20261129.3';
 import {isBricoDemo,versionLabel,versionOptions} from '../server/brico.mjs?v=20261129.3';
@@ -16,7 +18,7 @@ import {
   impactedVersions,
   commonPlan,
   localVariantPrices
-} from '../server/model.mjs?v=20261129.5';
+} from '../server/model.mjs?v=20261129.6';
 import {
   esc,
   info,
@@ -35,7 +37,7 @@ import {
   checks,
   filterStores,
   euros
-} from './views.mjs?v=20261129.5';
+} from './views.mjs?v=20261129.6';
 import {
   setupChat
 } from './chat.mjs?v=20261129.3';
@@ -121,6 +123,8 @@ async function api(path, data = {}) {
 }
 const editor=editorController({context:()=>ctx, save, api, notify, render});
 const chat = setupChat(() => ctx, api, notify);
+const matrixDraft = new Map();
+let matrixSaving = false;
 
 function newKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('')
@@ -310,7 +314,7 @@ function render() {
   const content = {
     informations: () => info(s,q),
     participants: () => participants(s,q),
-    supports: () => supports(s, q),
+    supports: () => q.get('vue')==='matrice' ? supportMatrix(s,q,matrixDraft,matrixSaving) : supports(s,q),
     produits: () => pim(s, q),
     production: () => s.kit && ['kit','bat','remises'].includes(q.get('vue')) ? kitView(s,q) : supports(s,q,true),
     flux: () => monitor(s,q),
@@ -440,6 +444,10 @@ async function perform(a, id) {
   if(a==='pilot-copy'){const url=new URL(location.href);url.hash=id;await navigator.clipboard.writeText(url.href);return notify('Lien Studio copié.');}
   if(a.startsWith('kit-'))return kitAction(a,id,{context:()=>ctx,api,save,modal,notify,refresh,adopt:v=>{ctx=v;}});
   if (a === 'close') return $('#modal').close();
+  if (a === 'cancel-matrix') {
+    if (!matrixSaving && matrixDraft.size) {matrixDraft.clear();render();}
+    return;
+  }
   if (a === 'retry') return dossierMenu(current().page);
 init();
   if (a === 'edit-info') return formInfo();
@@ -503,21 +511,24 @@ init();
     const versions = [
       ['Toutes', 'Toutes les versions'], ...versionOptions(s)
     ];
+    const type = current().q.get('typologie') || '';
     return modal('Ajouter un support', sel('kind', 'Famille', [
         ['prospectus', 'Prospectus'],
         ['affiche', 'Affiche / PLV'],
         ['numerique', 'Support numérique'],
         ['flux', 'Flux']
-      ], 'prospectus') +
+      ], ['digital-proprietaire','publicite-digitale'].includes(type) ? 'numerique' : 'prospectus') +
+      sel('typology','Typologie',[['','Choisir une typologie'],...Object.entries(supportTypologies)],type) +
       field('name', 'Nom du support', '', 'text', 'required') + field('format', 'Format', '') + field('pages', 'Nombre de pages', 1, 'number',
         'min="1" max="200"') +
-      sel('v', 'Version commerciale', versions, 'Toutes') + field('note', 'Consignes', '') + '<fieldset><legend>Produits retenus</legend>' + checks('products',
-        s.products.map(p => [p.id, p.name]), []) + '</fieldset>', async d => {
+      sel('v', 'Version commerciale', versions, 'Toutes') + field('note', 'Consignes', ''), async d => {
+        const typology = d.get('typology');
+        const isFlow = d.get('kind') === 'flux';
+        if (!isFlow && !isSupportTypology(typology)) throw Error('Choisissez une typologie de support.');
         await save('device', {
-          ...Object.fromEntries(d),
-          products: d.getAll('products')
+          ...Object.fromEntries(d)
         });
-        location.hash = d.get('kind') === 'flux' ? 'flux' : 'supports';
+        location.hash = isFlow ? '#flux' : route('supports',{typologie:type ? typology : ''});
       }, 'Enregistrer le dispositif');
   }
   if (a === 'historic-flow') {
@@ -706,6 +717,14 @@ document.addEventListener('change', async e => {
     e.target.form.requestSubmit();
     return;
   }
+  if (e.target.dataset.assignment) {
+    const {assignment,saved} = e.target.dataset;
+    if (e.target.checked === (saved === '1')) matrixDraft.delete(assignment);
+    else matrixDraft.set(assignment,e.target.checked);
+    $('#support-matrix button[type=submit]').disabled = !matrixDraft.size;
+    $('#support-matrix-status').textContent = matrixDraft.size ? matrixDraft.size+' modification'+(matrixDraft.size===1?'':'s')+' à enregistrer' : '';
+    return;
+  }
   const n = e.target.name;
   const {
     q
@@ -751,6 +770,34 @@ document.addEventListener('toggle', e => {
   }
 }, true);
 document.addEventListener('submit', async e => {
+  if (e.target.id === 'support-matrix-search') {
+    e.preventDefault();
+    const recherche = new FormData(e.target).get('recherche').trim();
+    location.hash = route('supports',{...Object.fromEntries(current().q),recherche});
+    return;
+  }
+  if (e.target.id === 'support-matrix') {
+    e.preventDefault();
+    if (matrixSaving || !matrixDraft.size) return;
+    matrixSaving = true;
+    const view = location.hash;
+    const grid = $('.support-matrix-scroll');
+    const left = grid?.scrollLeft || 0, top = grid?.scrollTop || 0;
+    const enabled = e.target.querySelectorAll('input:enabled,button:enabled');
+    enabled.forEach(control => { control.disabled = true; });
+    try {
+      await save('supportAssignments',{changes:assignmentChanges(matrixDraft)},false);
+      matrixDraft.clear();
+      notify('Affectations enregistrées.');
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      matrixSaving = false;
+      render();
+      if (location.hash === view) $('.support-matrix-scroll')?.scrollTo(left,top);
+    }
+    return;
+  }
   if(e.target.id==='flow-filters'){
     e.preventDefault();
     location.hash=route('flux',{tri:current().q.get('tri'),...Object.fromEntries(new FormData(e.target))});
@@ -772,13 +819,19 @@ document.addEventListener('submit', async e => {
     s = ctx.state;
   if (e.target.id === 'support') {
     try {
+      const {q} = current();
+      const format = d.get('format');
+      const typology = d.get('typology');
       await save('support', {
         id,
         step: 'setup',
-        products: d.getAll('products'),
         scope: d.get('scope'),
-        format: d.get('format'),
+        format,
+        typology,
         note: d.get('note')
+      });
+      if (q.has('typologie') || q.has('format')) location.hash = route('supports',{
+        id, typologie:q.has('typologie') ? typology : '', format:q.has('format') ? format.trim() : ''
       });
       notify('Dispositif enregistré.')
     } catch (x) {
@@ -899,7 +952,7 @@ window.studioWizard = () => {
   };
 };
 window.addEventListener('beforeunload', e => {
-  if (pending) {
+  if (pending || matrixDraft.size) {
     e.preventDefault();
     e.returnValue = ''
   }

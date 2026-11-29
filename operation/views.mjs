@@ -1,3 +1,4 @@
+import {isSupportTypology, supportTypologies, supportTypology} from '../server/support-typologies.mjs?v=20261129.6';
 import {kitDemand,kitOptions} from '../server/kit.mjs?v=20261129.3';
 import {operationCatalogue,sourceCatalogue} from '../server/catalogue.mjs?v=20261129.3';
 import {isBricoDemo, missingBonialUnit, displayVersions, versionLabel, versionOptions} from '../server/brico.mjs?v=20261129.3';
@@ -253,24 +254,51 @@ function variantPanel(s, support) {
 function editorLinks(id,page=1) {
   return link(route('production',{id,atelier:'suivi',page}),'Ouvrir la production');
 }
+export function supportTypeFilters(s, typology, params = {}, format = '') {
+  const tabs = [['','Tous les supports'], ...Object.entries(supportTypologies)].map(([key,label]) => {
+    const items = s.supports.filter(support => !key || supportTypology(support) === key);
+    const href = route('supports',{...params,typologie:key,format:items.some(support => support.format === format) ? format : ''});
+    return '<a class="chip' + (key === typology ? ' active' : '') + '" href="' + esc(href) + '"' +
+      (key === typology ? ' aria-current="page"' : '') + '>' + esc(label) + ' <span>' + items.length + '</span></a>';
+  }).join('');
+  return '<nav class="filters support-typologies" aria-label="Typologies de supports">' + tabs + '</nav>';
+}
+function preparationSupports(s, q) {
+  const typology = isSupportTypology(q.get('typologie')) ? q.get('typologie') : '';
+  const matching = s.supports.filter(support => !typology || supportTypology(support) === typology);
+  const formats = [...new Set(matching.map(support => support.format).filter(Boolean))].sort();
+  const format = formats.includes(q.get('format')) ? q.get('format') : '';
+  const rows = matching.filter(support => !format || support.format === format).map(support => tr(
+    esc(support.name), tag(supportTypologies[supportTypology(support)]), esc(support.format), esc(support.products.length),
+    link(route('supports',{typologie:typology,format,id:support.id}),'Voir le dispositif')
+  ));
+  const matrix = link(route('supports',{vue:'matrice',typologie:typology}),'Affecter les produits');
+  return card('Supports à préparer', supportTypeFilters(s,typology,{},format) +
+    '<div class="filters">' + viewFilter('format','Format',formats,format,'Tous les formats') + '</div>' +
+    (rows.length ? table(['Support','Typologie','Format','Produits',''],rows) : none('Aucun support pour ces critères.')),
+    '<div class="support-list-actions">' + matrix + (s.op.closed ? '' : btn('new-device','Ajouter un support')) + '</div>');
+}
 export function supports(s, q, prodMode = false) {
-  const page = prodMode ? 'production' : 'supports',
-    x = s.supports.find(x => x.id === q.get('id')),
-    key=prodMode?'state':'format',value=q.get(key)||'',
-    visible=s.supports.filter(y=>!value||y[key]===value),
-    filters='<div class="filters">'+viewFilter(key,prodMode?'État du support':'Format',[...new Set(s.supports.map(y=>y[key]).filter(Boolean))].sort(),value)+'</div>';
-  const listing = card(prodMode ? 'Supports en production' : 'Supports à préparer', none(prodMode ? 'De la composition à la validation du PDF.' :
-    'Formats, produits retenus et variantes du dispositif.') + filters + (!visible.length?none('Aucun support pour ces critères.'):'') + (prodMode && s.kit?link(route('production',{vue:'kit'}),'Atelier digital'):'') + table(prodMode ? ['Support', 'Révision', 'État', ''] : ['Support', 'Format', 'Produits', ''], visible.map(y => tr(esc(y.name), esc(prodMode ? 'R' + y.revision : y.format), prodMode ? tag(y.state, y.review ? 'warn' : '') : esc(y.products.length),
-      prodMode?editorLinks(y.id):link(route(page,{[key]:value,id:y.id}),'Voir le dispositif')))), prodMode || s.op.closed ? '' : btn('new-device', 'Ajouter un support'));
+  const x = s.supports.find(x => x.id === q.get('id'));
+  const state = q.get('state') || '';
+  const visible = s.supports.filter(y => !state || y.state === state);
+  const listing = prodMode ? card('Supports en production', none('De la composition à la validation du PDF.') +
+    '<div class="filters">' + viewFilter('state','État du support',[...new Set(s.supports.map(y=>y.state).filter(Boolean))].sort(),state) + '</div>' +
+    (!visible.length ? none('Aucun support pour ces critères.') : '') + (s.kit ? link(route('production',{vue:'kit'}),'Atelier digital') : '') +
+    table(['Support','Révision','État',''], visible.map(y => tr(esc(y.name), esc('R' + y.revision), tag(y.state,y.review ? 'warn' : ''), editorLinks(y.id))))) :
+    preparationSupports(s,q);
   if (!x) return listing;
   const ps = s.products.filter(p => x.products.includes(p.id)),
     pg = Math.max(1, Math.min(x.pages, Number(q.get('page')) || 1));
   if (!prodMode) return listing + card(x.name, editorLinks(x.id,pg) + '<form id="support" data-id="' + esc(x.id) + '"><fieldset'+(s.op.closed?' disabled':'')+'><div class="fields">' + (x.participantItemId === 'a1' ?
-        '<p>Quantité d’affiches à saisir par point de vente dans Ma participation.</p>' : '') + field('format', 'Format attendu', x.format) +
+        '<p>Quantité d’affiches à saisir par point de vente dans Ma participation.</p>' : '') +
+      sel('typology','Typologie',Object.entries(supportTypologies),supportTypology(x)) + field('format', 'Format attendu', x.format) +
       sel('scope', 'Version commerciale', [
         ['Toutes', 'Toutes les versions'], ...versionOptions(s)
-      ], x.scope || 'Toutes') + field('note', 'Consignes et quantités attendues', x.note) + '</div><fieldset><legend>Offres utilisées</legend>' + checks(
-        'products', s.products.map(p => [p.id, p.name]), x.products) + '</fieldset>' + (s.op.closed?'':submit('Enregistrer le dispositif')) + '</fieldset></form><div class="actions">' +
+      ], x.scope || 'Toutes') + field('note', 'Consignes et quantités attendues', x.note) + '</div>' +
+      (s.op.closed?'':submit('Enregistrer le dispositif')) + '</fieldset></form><div class="actions">' +
+      '<span>' + x.products.length + ' produit' + (x.products.length === 1 ? ' affecté' : 's affectés') + '</span>' +
+      link(route('supports',{vue:'matrice',typologie:q.get('typologie'),support:x.id}),'Voir les affectations') +
       link(route('production', {
         id: x.id
       }), 'Voir les révisions') + '</div>') +

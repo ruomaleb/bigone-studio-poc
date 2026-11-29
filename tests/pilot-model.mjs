@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {blank,bricoExample,mutate,forRole,upgradeDemo,importRows} from '../server/model.mjs';
 import {initPilot,kitDemand} from '../server/kit.mjs';
+import {supportTypology} from '../server/support-typologies.mjs';
 const s=initPilot(bricoExample(),blank);
 const [a,b,c,d]=s.stores;
 function reply(shop,changes){mutate(s,'reply',{store:shop.id,confirm:true,reply:{...s.replies[shop.id],...changes}},null);}
@@ -84,3 +85,26 @@ demo.supports=[catalogue,existing];demo.op.closed=true;
 upgradeDemo(demo);
 assert.deepEqual(demo.supports,[catalogue,existing]);
 console.log('PASS dispositif Brico-déco : 16 supports, 4 cartes de carrousel, reprise sans doublon et conservation des archives.');
+
+const assignmentDossier = bricoExample();
+const [firstSupport,secondSupport] = assignmentDossier.supports;
+assert.deepEqual(['Tract','Panneau Akilux','Affichage OOH','Story Instagram','Bannière IAB','Écran DOOH'].map(name=>supportTypology({name})),
+  ['distribution','plv','publicite','digital-proprietaire','publicite-digitale','publicite-digitale']);
+assert.equal(supportTypology({name:'Tract',typology:'publicite'}),'publicite');
+assert.equal(supportTypology(firstSupport),'digital-proprietaire');
+const prior = structuredClone(firstSupport.products);
+secondSupport.scope = 'V3';
+const updates = [{id:firstSupport.id,add:[],remove:['bd-03']},{id:secondSupport.id,add:['bd-03'],remove:[]}];
+assert.throws(()=>mutate(assignmentDossier,'supportAssignments',{changes:updates},null),/version de ce support/);
+assert.deepEqual(firstSupport.products,prior);
+updates[1].add=['bd-18'];
+assert(mutate(assignmentDossier,'supportAssignments',{changes:updates},null));
+assert(!firstSupport.products.includes('bd-03') && secondSupport.products.includes('bd-18'));
+assert(firstSupport.review);
+assert.equal(mutate(assignmentDossier,'supportAssignments',{changes:updates},null),false);
+const preEdit = [...secondSupport.products];
+secondSupport.scope = 'Toutes';
+mutate(assignmentDossier,'support',{id:secondSupport.id,step:'setup',format:secondSupport.format,note:secondSupport.note,typology:'publicite'},null);
+assert.deepEqual(secondSupport.products,preEdit);
+assert.equal(supportTypology(secondSupport),'publicite');
+console.log('PASS typologies existantes, affectations groupées atomiques, contrôle des versions et conservation des produits à la modification du dispositif.');
