@@ -1,6 +1,6 @@
 import {initPilot,changeKit} from './kit.mjs?v=20261129.3';
 import {storeRender,readRender} from './kit-files.mjs';
-import {reviewerState, annotate} from './edition.mjs?v=20261129.3';
+import {reviewerState, annotate, pdfProofs, pdfLimit, publishPdf} from './edition.mjs?v=20261129.5';
 import {
   example,
   bricoExample,
@@ -10,7 +10,7 @@ import {
   forRole,
   mutate,
   required
-} from './model.mjs?v=20261129.3';
+} from './model.mjs?v=20261129.5';
 import {
   answer
 } from './assistant.mjs';
@@ -100,12 +100,13 @@ async function dispatch(req, env) {
   const url = new URL(req.url),
     path = url.pathname;
   if (path === '/health') return {
-    version: '2026-11-29.4',
+    version: '2026-11-29.5',
     ok: true
   };
   required(req.method === 'POST', 'Méthode indisponible.', 405);
   const body = await req.text();
-  required(body.length < ((path === '/upload' || path === '/kit-render') ? 1420000 : 120000), 'Demande trop volumineuse.', 413);
+  const bodyLimit=path==='/proof-upload' ? 4*Math.ceil(pdfLimit/3)+2048 : ['/upload','/kit-render'].includes(path) ? 1420000 : 120000;
+  required(body.length<=bodyLimit, 'Demande trop volumineuse.', 413);
   let p;
   try {
     p = JSON.parse(body || '{}')
@@ -161,6 +162,7 @@ async function dispatch(req, env) {
   }else if(reviewId) required(path==='/change' && p.action==='annotation' && p.payload?.id===reviewId && ['add','reply'].includes(p.payload?.step),'Cet accès est réservé aux commentaires de ce BAT.',403);
   if(path==='/review-invite'){
     required(!scope && s.supports.some(x=>x.id===p.id),'Accès enseigne et support requis.',403);
+    required(pdfProofs(s.supports.find(x=>x.id===p.id)).length,'Déposez un PDF avant d’inviter les relecteurs.');
     const k=token();
     await sessionStmt(env.DB,await hash(k),row.id,'@bat:'+p.id).run();
     return {key:k};
@@ -190,13 +192,43 @@ async function dispatch(req, env) {
     required(!scope || reviewId, 'Accès enseigne requis.', 403);
     const f = await env.DB.prepare('SELECT name,mime,content FROM files WHERE id=? AND workspace=?').bind(String(p.id), row.id).first();
     required(f, 'Fichier absent.', 404);
+    const attachment=s.supports.flatMap(x=>pdfProofs(x)).find(v=>v.attachment.id===p.id)?.attachment;
+    if(attachment?.parts>1){
+      const parts=await env.DB.prepare('SELECT content FROM files WHERE workspace=? AND id GLOB ? ORDER BY id').bind(row.id,p.id+':*').all();
+      required(parts.results.length===attachment.parts-1,'Fichier incomplet.',503);
+      f.content+=parts.results.map(part=>part.content).join('');
+    }
     return f;
+  }
+  if(path==='/proof-upload'){
+    required(!scope && !s.op.closed,'Accès à la production requis.',403);
+    const x=s.supports.find(y=>y.id===p.id);
+    required(x,'Support absent.',404);
+    required(row.revision===p.revision,'Le dossier a été modifié. Actualisez avant le dépôt.',409);
+    const content=p.content;
+    required(typeof content==='string' && content.length>=16 && content.length%4===0 && content.length<=4*Math.ceil(pdfLimit/3) &&
+      /^[A-Za-z0-9+/]+={0,2}$/.test(content) && atob(content.slice(0,16)).startsWith('%PDF-') &&
+      atob(content.slice(-2048)).includes('%%EOF'),'Déposez un PDF complet de 12 Mo maximum.');
+    const id=crypto.randomUUID();
+    const chunks=content.match(/[\s\S]{1,800000}/g);
+    const attachment={id,name:String(p.name||'Catalogue.pdf').trim().slice(0,120),mime:'application/pdf',parts:chunks.length};
+    const round=publishPdf(s,x,attachment,p.pages);
+    s.audit.push({at:new Date().toISOString(),action:'Dépôt du BAT '+round,actor:'Enseigne'});
+    const result=await env.DB.batch([
+      env.DB.prepare('UPDATE workspaces SET document=?,revision=revision+1 WHERE id=? AND revision=?').bind(JSON.stringify(s),row.id,row.revision),
+      ...chunks.map((part,i)=>env.DB.prepare('INSERT INTO files(id,workspace,support_id,revision,name,mime,content) SELECT ?,?,?,?,?,?,? WHERE changes()=1')
+        .bind(i?id+':'+String(i).padStart(2,'0'):id,row.id,x.id,x.revision,attachment.name,attachment.mime,part))
+    ]);
+    required(result[0].meta.changes===1,'Modification simultanée. Actualisez le dossier.',409);
+    row.revision++;
+    return view();
   }
   if (path === '/upload') {
     required(!scope, 'Accès enseigne requis.', 403);
     required(!s.op.closed, 'Dossier clôturé.', 409);
     const x = s.supports.find(y => y.id === p.id);
     required(x, 'Support absent.');
+    required(!x.layoutBrief,'Utilisez le dépôt PDF du parcours de production.');
     required(!['Validé', 'En revue', 'Remis'].includes(x.state), 'Ouvrez une nouvelle révision.');
     required(typeof p.content === 'string' && p.content.length <= 1400000 && p.content.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(p.content),
       'Fichier incorrect ou supérieur à 1 Mo.');

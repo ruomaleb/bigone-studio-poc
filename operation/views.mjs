@@ -67,8 +67,7 @@ function referenceCard(s) {
   return card('Catalogue de référence','<div class="catalogue-intro">' + (source.pages?.[0]?.image ?
     '<a href="' + route('production',{id,page:1}) + '"><img src="' + esc(source.pages[0].image) + '" alt="Couverture du catalogue source"></a>' : '') +
     '<div><h3>' + esc(source.title || support.name) + '</h3>' + (source.description?none(source.description):'') + '<div class="actions">' +
-    link(route('production',{id,page}), 'Feuilleter le catalogue') + link(route('production',{id,atelier:'fer',page}),'Chemin de fer') +
-    link(route('production',{id,atelier:'bat',page}),'BAT collaboratif') + link('#produits','Consulter les fiches produits') +
+    link(route('production',{id,page}),'Feuilleter le catalogue') + link(route('production',{id,atelier:'suivi',page}),'Ouvrir la production') + link('#produits','Consulter les fiches produits') +
     (source.pdf?'<a class="quiet" target="_blank" rel="noopener" href="' + esc(source.pdf) + '">Ouvrir le PDF original ↗</a>':'') + '</div></div></div>');
 }
 export function info(s, q) {
@@ -252,8 +251,7 @@ function variantPanel(s, support) {
   return card('Variantes locales', rows.join('') || none('Aucun prix local distinct et confirmé pour ce support.'));
 }
 function editorLinks(id,page=1) {
-  return '<div class="actions">'+link(route('production',{id,atelier:'fer',page}),'Chemin de fer')+
-    link(route('production',{id,atelier:'bat',page}),'BAT collaboratif')+'</div>';
+  return link(route('production',{id,atelier:'suivi',page}),'Ouvrir la production');
 }
 export function supports(s, q, prodMode = false) {
   const page = prodMode ? 'production' : 'supports',
@@ -261,11 +259,9 @@ export function supports(s, q, prodMode = false) {
     key=prodMode?'state':'format',value=q.get(key)||'',
     visible=s.supports.filter(y=>!value||y[key]===value),
     filters='<div class="filters">'+viewFilter(key,prodMode?'État du support':'Format',[...new Set(s.supports.map(y=>y[key]).filter(Boolean))].sort(),value)+'</div>';
-  const listing = card(prodMode ? 'Supports en production' : 'Supports à préparer', none(prodMode ? 'Révisions, fichiers de travail et décisions de BAT.' :
+  const listing = card(prodMode ? 'Supports en production' : 'Supports à préparer', none(prodMode ? 'De la composition à la validation du PDF.' :
     'Formats, produits retenus et variantes du dispositif.') + filters + (!visible.length?none('Aucun support pour ces critères.'):'') + (prodMode && s.kit?link(route('production',{vue:'kit'}),'Atelier digital'):'') + table(prodMode ? ['Support', 'Révision', 'État', ''] : ['Support', 'Format', 'Produits', ''], visible.map(y => tr(esc(y.name), esc(prodMode ? 'R' + y.revision : y.format), prodMode ? tag(y.state, y.review ? 'warn' : '') : esc(y.products.length),
-      link(route(page, {
-        [key]:value,id: y.id
-      }), prodMode ? 'Voir le BAT' : 'Voir le dispositif') + editorLinks(y.id)))), prodMode || s.op.closed ? '' : btn('new-device', 'Ajouter un support'));
+      prodMode?editorLinks(y.id):link(route(page,{[key]:value,id:y.id}),'Voir le dispositif')))), prodMode || s.op.closed ? '' : btn('new-device', 'Ajouter un support'));
   if (!x) return listing;
   const ps = s.products.filter(p => x.products.includes(p.id)),
     pg = Math.max(1, Math.min(x.pages, Number(q.get('page')) || 1));
@@ -304,11 +300,9 @@ export function supports(s, q, prodMode = false) {
       id: p.id
     }), 'Ouvrir le PIM')))) +
     '<div class="actions">' + (x.file && /^https:\/\//i.test(x.file) ? '<a class="act" target="_blank" rel="noreferrer" href="' + esc(x.file) +
-      '">Ouvrir le fichier de travail</a>' : '') + (x.attachment ? btn('get-file', x.attachment.name, x.attachment.id) : '') + (s.op.closed?'':btn('upload', 'Déposer un BAT', x.id) + btn('file', 'Associer un lien', x.id)) + link(route('supports', {
+      '">Ouvrir le fichier de travail</a>' : '') + (x.attachment ? btn('get-file', x.attachment.name, x.attachment.id) : '') + link(route('supports', {
       id: x.id
-    }), 'Ouvrir le dispositif') + '</div>' + (s.op.closed?'':'<div class="actions">' + (['En préparation', 'En corrections'].includes(x.state) ? ['En revue'] : x.state ===
-      'En revue' ? ['Validé', 'En corrections'] : x.state === 'Validé' ? ['Remis'] : []).concat('Nouvelle révision').map(a => btn('decision', a, x.id + '|' + a))
-    .join('') + '</div>')) + card('Historique des décisions', x.history.slice().reverse().map(h => row('R' + h.revision + ' · ' + h.decision, h.comment ||
+    }), 'Ouvrir le dispositif') + (!s.op.closed && !x.layoutBrief && x.review ? btn('decision','Nouvelle révision',x.id+'|Nouvelle révision'):'') + '</div>') + card('Historique des décisions', x.history.slice().reverse().map(h => row('R' + h.revision + ' · ' + h.decision, h.comment ||
       'Décision enregistrée', esc(h.at.slice(0, 10)) + (h.revision !== x.revision ? link(route('production', {
         id: x.id,
         revision: h.revision
