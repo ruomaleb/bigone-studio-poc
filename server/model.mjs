@@ -1,6 +1,7 @@
+import {isSupportTypology} from './support-typologies.mjs?v=20261129.6';
 import {storeKits,changeKit,kitOptions} from './kit.mjs?v=20261129.3';
 import {editLayout, submitBrief, annotate, preserveProof, pdfProofs, briefOutdated} from './edition.mjs?v=20261129.5';
-import {bricoId, isBricoDemo, catalogueId, catalogueUrl, bricoProducts, bricoPreparationSupports, bricoVersions, usesBricoVersions, updateBricoVersionNames, bonialId, bricoBonial, missingBonialUnit} from './brico.mjs?v=20261129.3';
+import {bricoId, isBricoDemo, catalogueId, catalogueUrl, bricoProducts, bricoPreparationSupports, bricoVersions, usesBricoVersions, updateBricoVersionNames, bonialId, bricoBonial, missingBonialUnit} from './brico.mjs?v=20261129.6';
 import {axes, demoNetwork, demoGroups, participantsOf, targetPlan, networkText, demoId, demoFields} from './targeting.mjs';
 const MODELES = {
   imprime: [
@@ -265,7 +266,7 @@ function addBricoPreparationSupports(s) {
     const useByPage = Object.fromEntries(draft.products.filter(id=>available.has(id)).map((id,index)=>[id,pages===1?1:index+1]));
     s.supports.push({
       ...piece('bd-prepa-'+draft.id,draft.name,draft.format,'En préparation',pages,Object.keys(useByPage)),
-      family:draft.digital?'numerique':'imprime', note:draft.note, useByPage
+      family:draft.digital?'numerique':'imprime', typology:draft.typology, note:draft.note, useByPage
     });
   }
   return s;
@@ -684,6 +685,7 @@ function archiveFlow(f) {
 }
 
 export const inScope = (support, v) => !support.scope || support.scope === 'Toutes' || support.scope === v;
+export const supportAllowsProduct = (support, product) => !support.scope || support.scope === 'Toutes' || product.versions.includes(support.scope);
 
 export function localVariantPrices(s, support, storeId) {
   const reply = s.replies[storeId];
@@ -1049,12 +1051,14 @@ export function mutate(s, action, p, scope) {
         stage: 'À contrôler'
       })
     } else {
+      required(p.typology === undefined || isSupportTypology(p.typology), 'Choisissez une typologie de support.');
       const normalized = name.trim().toLocaleLowerCase('fr');
       required(!s.supports.some(y => y.name.toLocaleLowerCase('fr') === normalized && (y.scope || 'Toutes') === target),
         'Un support de ce nom existe déjà pour cette version. Ouvrez son dispositif pour le modifier.');
       const x = piece(crypto.randomUUID(), name, clean(p.format), 'En préparation', Math.max(1, Math.min(200, Number(p.pages) || 1)), []);
       s.supports.push(x);
       x.scope = target;
+      if (p.typology !== undefined) x.typology = p.typology;
       x.family = p.kind === 'numerique' ? 'numerique' : 'imprime';
       x.note = clean(p.note, 500);
       x.products = s.products.filter(y => (target === 'Toutes' || y.versions.includes(target)) && p.products?.includes(y.id)).map(y => y.id);
@@ -1084,21 +1088,48 @@ export function mutate(s, action, p, scope) {
       if (old) Object.assign(old, val);
       else s.tasks.push(val)
     }
+  } else if (action === 'supportAssignments') {
+    required(Array.isArray(p.changes) && p.changes.length > 0 && p.changes.length <= s.supports.length, 'Affectations incorrectes.');
+    const supports = new Map(s.supports.map(support => [support.id, support]));
+    const products = new Map(s.products.map(product => [product.id, product]));
+    const updates = p.changes.map(change => {
+      required(change && typeof change === 'object', 'Affectation incorrecte.');
+      const {id,add,remove} = change;
+      const support = supports.get(id);
+      required(support, 'Support inconnu ou présent plusieurs fois.');
+      supports.delete(id);
+      required(Array.isArray(add) && Array.isArray(remove) && add.length + remove.length <= products.size, 'Sélection incorrecte.');
+      const changed = new Set([...add, ...remove]);
+      required(changed.size === add.length + remove.length && [...changed].every(id => products.has(id)), 'Produit inconnu ou présent plusieurs fois.');
+      required(add.every(id => supportAllowsProduct(support,products.get(id))), 'Un produit ne fait pas partie de la version de ce support.');
+      const removed = new Set(remove);
+      const next = [...new Set([...support.products.filter(id => !removed.has(id)), ...add])];
+      return {support,next};
+    }).filter(({support,next}) => next.length !== support.products.length || next.some((id,i) => id !== support.products[i]));
+    for (const {support,next} of updates) {
+      support.products = next;
+      if (!['En préparation','En corrections'].includes(support.state)) support.review = true;
+    }
+    if (!updates.length) return false;
   } else if (action === 'support') {
     const x = s.supports.find(x => x.id === p.id);
     required(x, 'Support absent.');
     if (p.step === 'setup') {
+      required(p.typology === undefined || isSupportTypology(p.typology), 'Choisissez une typologie de support.');
+      const classificationChanged = p.typology !== undefined && p.typology !== x.typology;
       const scope = codes.includes(p.scope) ? p.scope : 'Toutes';
+      const compatible = new Set(s.products.filter(y => supportAllowsProduct({scope},y)).map(y => y.id));
       const next = {
         scope,
         format: clean(p.format),
         note: clean(p.note, 500),
-        products: s.products.filter(y =>
-          p.products?.includes(y.id) && (scope === 'Toutes' || y.versions.includes(scope))).map(y => y.id)
+        products: [...new Set(p.products ?? x.products)].filter(id => compatible.has(id))
       };
-      if (Object.entries(next).every(([k, v]) => JSON.stringify(x[k]) === JSON.stringify(v))) return false;
+      const contentChanged = Object.entries(next).some(([k, v]) => JSON.stringify(x[k]) !== JSON.stringify(v));
+      if (!contentChanged && !classificationChanged) return false;
       Object.assign(x, next);
-      if (!['En préparation', 'En corrections'].includes(x.state)) x.review = true;
+      if (classificationChanged) x.typology = p.typology;
+      if (contentChanged && !['En préparation', 'En corrections'].includes(x.state)) x.review = true;
     } else if (p.step === 'variant') {
       const local = localVariantPrices(s, x, p.store);
       required(Object.keys(local).length, 'Aucun prix local distinct et confirmé pour cette version du support.');
