@@ -1,6 +1,6 @@
 import {storeKits,changeKit,kitOptions} from './kit.mjs?v=20261129.3';
 import {editLayout, submitLayout, annotate, preserveProof} from './edition.mjs?v=20261129.3';
-import {bricoId, isBricoDemo, catalogueId, catalogueUrl, bricoProducts, bricoVersions, usesBricoVersions, updateBricoVersionNames, bonialId, bricoBonial, missingBonialUnit} from './brico.mjs?v=20261129.3';
+import {bricoId, isBricoDemo, catalogueId, catalogueUrl, bricoProducts, bricoPreparationSupports, bricoVersions, usesBricoVersions, updateBricoVersionNames, bonialId, bricoBonial, missingBonialUnit} from './brico.mjs?v=20261129.3';
 import {axes, demoNetwork, demoGroups, participantsOf, targetPlan, networkText, demoId, demoFields} from './targeting.mjs';
 const MODELES = {
   imprime: [
@@ -252,9 +252,28 @@ function catalogue(products) {
 function initialBonial(versions){
   return {id:bonialId,name:'Bonial',v:versions.some(v=>v.id==='V1')?'V1':'',stage:'À contrôler'};
 }
+function addBricoPreparationSupports(s) {
+  if (s.op.closed) return s;
+  const normal = value => value.trim().toLocaleLowerCase('fr');
+  const ids = new Set(s.supports.map(x=>x.id));
+  const names = new Set(s.supports.map(x=>normal(x.name)));
+  const available = new Set(s.products.map(p=>p.id));
+  const capacity = Math.max(0,100-s.supports.length-s.flows.length);
+  const additions = bricoPreparationSupports.filter(x=>!ids.has('bd-prepa-'+x.id) && !names.has(normal(x.name))).slice(0,capacity);
+  for (const draft of additions) {
+    const pages = draft.pages || 1;
+    const useByPage = Object.fromEntries(draft.products.filter(id=>available.has(id)).map((id,index)=>[id,pages===1?1:index+1]));
+    s.supports.push({
+      ...piece('bd-prepa-'+draft.id,draft.name,draft.format,'En préparation',pages,Object.keys(useByPage)),
+      family:draft.digital?'numerique':'imprime', note:draft.note, useByPage
+    });
+  }
+  return s;
+}
+
 export function bricoExample() {
   const products = bricoProducts();
-  return {
+  return addBricoPreparationSupports({
     op: {id:bricoId, title:'Brico-déco', network:'Nanotera', start:'2027-01-19', end:'2027-02-01', scope:'Nationale',
       owner:'Équipe Studio', contact:'Réseau Nanotera', objective:'Préparer l’offre de luminaires et de miroirs et recueillir les engagements des magasins.'},
     config:{...config(), pages:6, versions:structuredClone(bricoVersions)}, products,
@@ -263,7 +282,7 @@ export function bricoExample() {
     flows:[{id:'bd-flux-offre', name:'Flux offre Brico-déco', v:'V2', stage:'À contrôler'},initialBonial(bricoVersions)],
     tasks:[{id:'bd-relecture',name:'Relire les prix du catalogue',support:catalogueId,due:'2027-01-11',done:false}],
     reminders:[], audit:[]
-  };
+  });
 }
 
 function enrichBrico(s) {
@@ -352,7 +371,7 @@ function bricoRecording(op) {
       {id:'titre',kind:'text',name:'Luminaires et miroirs',page:2,x:7,y:4,w:86,h:10}
     ]
   };
-  s.supports = [support];
+  s.supports[0] = support;
   s.flows = [initialBonial(s.config.versions),{id:'bd-tiendeo',name:'Tiendeo',v:'V3',stage:'À contrôler'}];
   s.tasks = [];
   return s;
@@ -371,11 +390,14 @@ function recordConsultation(s, store, version) {
 // Refresh demonstration defaults while preserving existing store IDs, replies and custom assignments.
 export function upgradeDemo(s) {
   if (usesBricoVersions(s)) updateBricoVersionNames(s);
-  if (isBricoDemo(s) && !s.op.closed) updateBricoChoices(s);
+  if (isBricoDemo(s) && !s.op.closed) {
+    updateBricoChoices(s);
+    addBricoPreparationSupports(s);
+  }
   if (s.op.id === bricoId) {
     enrichBrico(s);
     if(!s.op.closed&&!bricoBonial(s))s.flows.push(initialBonial(s.config.versions));
-    return s;
+    return addBricoPreparationSupports(s);
   }
   if (s.networkEdition === 1 || !demoId(s.op.id)) return s;
   if (s.op.id !== 'u-2649-pbs') {

@@ -62,3 +62,25 @@ upgradeDemo(demo);
 assert.deepEqual([pack.name,pack.budget,demo.replies[demo.stores[1].id].budget],['CRM + 400 €',400,400]);
 assert.equal(demo.config.digitalKits[2].budget,780);
 console.log('PASS choix Brico-déco · kits A/B/C · CRM à zéro · reprises des montants simulés et paramétrages conservés.');
+
+const preparation = demo.supports.filter(support=>support.id.startsWith('bd-prepa-'));
+assert.equal(preparation.length,16);
+assert.equal(preparation.filter(support=>support.family==='imprime').length,6);
+assert.equal(preparation.filter(support=>support.family==='numerique').length,10);
+assert(preparation.every(support=>support.state==='En préparation' && support.note && support.products.length));
+assert.deepEqual(preparation.find(support=>support.id==='bd-prepa-carrousel').useByPage,
+  {'bd-03':1,'bd-01':2,'bd-02':3,'bd-06':4});
+const catalogue = demo.supports[0];
+const existing = {...preparation[0],id:'affiche-conservee',state:'Validé'};
+demo.supports = [catalogue,existing];
+upgradeDemo(demo);
+assert.equal(demo.supports.length,17);
+assert.equal(demo.supports[1],existing);
+assert.equal(demo.supports[1].state,'Validé');
+const refreshed=structuredClone(demo.supports);
+upgradeDemo(demo);
+assert.deepEqual(demo.supports,refreshed);
+demo.supports=[catalogue,existing];demo.op.closed=true;
+upgradeDemo(demo);
+assert.deepEqual(demo.supports,[catalogue,existing]);
+console.log('PASS dispositif Brico-déco : 16 supports, 4 cartes de carrousel, reprise sans doublon et conservation des archives.');
