@@ -16,6 +16,7 @@ const location={hash:'#accueil'};
 const context=vm.createContext({document,location,window:{addEventListener(){},history:{replaceState(_state,_title,hash){location.hash=hash}}},localStorage:{getItem(){return null}},console,setTimeout,clearTimeout,URL,URLSearchParams,Date});
 vm.runInContext(fs.readFileSync(path.join(root,'assets/list-filters.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(path.join(root,'assets/visuels.js'),'utf8'),context);
+vm.runInContext(fs.readFileSync(path.join(root,'assets/studio-directory.js'),'utf8'),context);
 vm.runInContext(js,context);
 vm.runInContext("imagesDepart.set('atelier','data:image/png;base64,AA=='); imagesDepart.set('fleurs','data:image/png;base64,AA==')",context);
 const run=s=>vm.runInContext(s,context);
@@ -32,7 +33,7 @@ for(const tab of ['cadrage','offres','magasins','dispositif','calendrier']){
   const page=run(`vPreparation('${tab}')`);
   assert.ok(page.includes('Opération &lt;test&gt; &amp; prix'));
   assert.ok(page.includes('#production--qa-design'));
-  assert.ok(page.includes('id="opsel"'));
+  assert.ok(!page.includes('Changer d’opération'));
 }
 location.hash='#production--qa-design';
 assert.equal(run('route().v'),'production');

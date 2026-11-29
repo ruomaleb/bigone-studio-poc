@@ -2,7 +2,7 @@ import {bricoId,isBricoDemo,usesBricoVersions,versionLabel,versionOptions} from 
 import {pilotIntro,pilotParticipants,shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261128.8';
 import {monitor} from './monitor.mjs?v=20261128.8';
 import {editorController} from './editor.mjs?v=20261128.8';
-import {axes, matches, targetPlan, participantsOf} from '../server/targeting.mjs';
+import {axes, matches, targetPlan, participantsOf, projectCatalog} from '../server/targeting.mjs';
 import {
   blank,
   eligible,
@@ -212,13 +212,28 @@ const operationSheet = window.StudioProductSheet.create(productDialog, {
   }
 });
 
-function operationChoice(destination){
+function operationDirectory(destination){
   const page=destination.split('?')[0];
   const kind=page==='produits'?'produits':['production','flux'].includes(page)?'assets':page==='supports'?'supports':'operations';
   const q=new URLSearchParams({destination});
   if(params.get('parcours')==='production')q.set('parcours','production');
   if(params.get('mode')==='partage')q.set('mode','partage');
-  return '../#contenus--'+kind+'?'+q;
+  return {kind, q, href:'../#contenus--'+kind+'?'+q};
+}
+let operationList;
+function operationMenu(page, operation) {
+  const {kind,q,href} = operationDirectory(page);
+  return {title:operation.title, directory:href, choices:async () => {
+    if (!operationList) {
+      const rows = await StudioDirectory.readDocs({col:'eq.operations',select:'id,data'},AbortSignal.timeout(8000));
+      const operations = rows.map(({id,data})=>({...data,id}));
+      operationList = projectCatalog({operations, supports:[], magasins:[]},Boolean(readStore('bos-code'))).operations;
+    }
+    const role = readStore('bos-role');
+    return operationList.filter(o=>o.id!==operation.id && StudioDirectory.suivi(o) && (page!=='flux' || !o.cloture))
+      .sort((a,b)=>Number(Boolean(a.cloture))-Number(Boolean(b.cloture)) || a.nom.localeCompare(b.nom,'fr'))
+      .map(o=>({label:o.nom,href:'../'+StudioDirectory.target(kind,o,q,role)}));
+  }};
 }
 function dossierMenu(page) {
   const role=ctx?.role || (kitSlot||reviewerSlot?'relecteur':slot?'magasin':'enseigne');
@@ -233,7 +248,7 @@ function dossierMenu(page) {
         item.group={index,open:groupState[index],items:entries,current:page==='participation'?'participants':page};
       }
     }
-    StudioNavigation.draw(items,page==='configurer'?null:['preparation','produits','production'][groupFor(page)],ctx?.state.op.title);
+    StudioNavigation.draw(items,page==='configurer'?null:['preparation','produits','production'][groupFor(page)],ctx && operationMenu(page,ctx.state.op));
   }else if(role==='magasin'){
     const year=current().q.get('vue')==='annee';
     const items=[{key:'preparation',label:'Ma participation',href:'#participation'}];
@@ -272,7 +287,6 @@ function render() {
   if(!atelier&&!digitalBat)StudioNavigation.focusMode(false);
   $('#main').classList.toggle('ed-main',!!atelier);
   if(atelier){
-    if(ctx.role==='enseigne')$('#bar').innerHTML+=link(operationChoice(page),'Changer d’opération','toplink');
     if(ctx.role==='relecteur'){$('#bar').innerHTML='';$('#open-ai').hidden=true;$('#ai').hidden=true;}
     document.title=(atelier.mode==='fer'?'Chemin de fer':atelier.mode==='apercu'?'Aperçu E-catalogue':'BAT collaboratif')+' · '+atelier.x.name+' · BigOne Studio';
     $('#main').innerHTML=editor.html(atelier);editor.mounted(atelier);StudioNavigation.filters($('#main'));
@@ -293,7 +307,7 @@ function render() {
   $('#main').innerHTML = '<div class="crumb">' + (shop ? 'Studio' : link('../#accueil', 'Studio', 'toplink')) + ' &nbsp; › &nbsp; ' + esc(shop ? 'Participation' :
       page==='configurer'?'Réglages de l’opération':sections[g][0]) + ' &nbsp; › &nbsp; ' + esc(s.op.id === 'u-2649-pbs' ? 'S49' : s.op.title) + '</div><div class="ophead"><div><h1>' + esc(s.op.title) +
     '</h1><div class="meta"><span>' + esc(shop ? s.stores[0].name : s.op.network) + '</span> · <span>' + esc(s.op.start) + ' au ' + esc(s.op.end) +
-    '</span> · <span>' + esc(s.op.scope) + '</span>'+(shop?'':' · '+link(operationChoice(page),'Changer d’opération','quiet'))+'</div></div>' + tag(ctx.workspace.startsWith('shared:') && !isBricoDemo(s) ? 'Dossier partagé' : 'Dossier de démonstration',
+    '</span> · <span>' + esc(s.op.scope) + '</span></div></div>' + tag(ctx.workspace.startsWith('shared:') && !isBricoDemo(s) ? 'Dossier partagé' : 'Dossier de démonstration',
       'violet') + '</div><div><div id="content">' + content + (!shop &&
       ctx.workspace.startsWith('shared:') && !isBricoDemo(s) ? '<p>' + link('../?classique=1#preparation--' + encodeURIComponent(s.op.id) + '--cadrage', 'Outils du dossier d’origine',
         'quiet') + '</p>' : '') + '</div></div>';
@@ -929,7 +943,7 @@ async function init() {
     $('#open-ai').disabled = true;
     if(!opId){
       const raw=location.hash.slice(1),page=raw.split('?')[0];
-      location.replace(operationChoice(Object.hasOwn(names,page)?raw:'informations'));
+      location.replace(operationDirectory(Object.hasOwn(names,page)?raw:'informations').href);
       return;
     }
     const invite = location.hash.match(/^#acces=([a-f0-9]{64})$/);

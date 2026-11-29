@@ -1,0 +1,34 @@
+/* Accès au catalogue et destinations communes au dossier et à la liste. */
+const StudioDirectory = (() => {
+  const SB='https://etmuhdohnalwxlqhsfnf.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV0bXVoZG9obmFsd3hscWhzZm5mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ2NDUxMzUsImV4cCI6MjExMDIyMTEzNX0.Jiy4H8jHLm3ykZF-673Lu_RGyhEc9YDre9LitZ6w5tg',HD={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'};
+
+  async function readDocs(filters={},signal){
+    const query=new URLSearchParams({select:'col,id,data,version',order:'col,id',...filters});
+    const response=await fetch(SB+'/rest/v1/docs?'+query,{headers:HD,signal});
+    if(!response.ok)throw Error('Catalogue indisponible.');
+    return response.json();
+  }
+
+  const suivi = operation => operation.suivi ?? operation.source !== 'public';
+
+  function target(kind, operation, params, role) {
+    const id = operation.id;
+    const destination = params.get('destination') || '';
+    const page = destination.split('?')[0];
+    if (['informations','participants','supports','configurer','produits','production','flux'].includes(page)) {
+      const demo = ['bd-2704-deco','u-2649-pbs'].includes(id);
+      if (!operation.cloture && (demo || role === 'responsable' || page === 'flux')) {
+        const query = new URLSearchParams({op:id});
+        if (params.get('mode') === 'partage' || !demo) query.set('mode','partage');
+        if (id === 'bd-2704-deco' && params.get('parcours') === 'production') query.set('parcours','production');
+        return 'operation/?'+query+'#'+destination;
+      }
+      if (kind === 'operations') return '#preparation--'+id+'--cadrage';
+    }
+    const query = new URLSearchParams({op:id});
+    if (kind === 'produits' && params.get('vue') === 'liste') query.set('vue','liste');
+    return '#contenus--'+kind+'?'+query;
+  }
+
+  return {SB,HD,readDocs,suivi,target};
+})();
