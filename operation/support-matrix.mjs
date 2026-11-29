@@ -1,7 +1,7 @@
-import {supportAllowsProduct} from '../server/model.mjs?v=20261129.8';
-import {matrixTypologies,promoTypology,supportTypology} from '../server/support-typologies.mjs?v=20261129.8';
-import {promoColumns} from '../server/promo-flows.mjs?v=20261129.8';
-import {btn,card,esc,link,route,supportTypeFilters,viewFilter} from './views.mjs?v=20261129.8';
+import {supportAllowsProduct} from '../server/model.mjs?v=20261129.9';
+import {matrixTypologies,promoTypology,supportTypology} from '../server/support-typologies.mjs?v=20261129.9';
+import {promoColumns} from '../server/promo-flows.mjs?v=20261129.9';
+import {btn,card,esc,link,route,supportTypeFilters,viewFilter} from './views.mjs?v=20261129.9';
 
 const normalize = value => value.toLocaleLowerCase('fr').normalize('NFD').replace(/\p{M}/gu,'');
 const keyOf = (support,product) => JSON.stringify([support,product]);

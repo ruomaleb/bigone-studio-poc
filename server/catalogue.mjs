@@ -11,7 +11,7 @@ const original = {
   ...brico,
   originalProof: true,
   coverPages: [1,6],
-  destinations: ['E-catalogue','Bonial','Tiendeo'],
+  destinations: ['E-catalogue','Bonial','Shopfully'],
   editions: [['NT-V1-SUD','Sud','V1'],['NT-V1-OUEST','Ouest','V1'],['NT-V2-EST','Est','V2'],['NT-V3-NORD','Nord','V3']],
   homeOffers: ['bd-03','bd-01','bd-06','bd-04'],
   enrichments: [
@@ -20,7 +20,7 @@ const original = {
     ['Choisir son miroir','bd-06','Miroirs','Image','Ordinateur et mobile','Avant produit','Fiche offre','2027-01-25']
   ]
 };
-const rehearsal = {...brico, destinations:['E-catalogue','Bonial','Tiendeo']};
+const rehearsal = {...brico, destinations:['E-catalogue','Bonial','Shopfully']};
 const demoPublication = {planned:'2027-01-18', observed:'2027-01-20', receipt:'EC-001'};
 
 const catalogueFixtures = {

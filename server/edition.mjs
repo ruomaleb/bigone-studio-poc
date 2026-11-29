@@ -1,5 +1,5 @@
 // Positions are percentages of the printed page, independent of the browser viewport.
-import {sourceCatalogue,sourceProductMedia} from './catalogue.mjs?v=20261129.3';
+import {sourceCatalogue,sourceProductMedia} from './catalogue.mjs?v=20261129.9';
 const check = (ok, message, status = 422) => {
   if (!ok) throw Object.assign(new Error(message), {status});
 };

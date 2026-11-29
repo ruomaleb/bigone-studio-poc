@@ -1,14 +1,14 @@
-import {isSupportTypology, supportTypologies} from '../server/support-typologies.mjs?v=20261129.8';
-import {supportMatrix,assignmentChanges} from './support-matrix.mjs?v=20261129.8';
+import {isSupportTypology, supportTypologies} from '../server/support-typologies.mjs?v=20261129.9';
+import {supportMatrix,assignmentChanges} from './support-matrix.mjs?v=20261129.9';
 import {kitOptions} from '../server/kit.mjs?v=20261129.3';
-import {operationCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.7';
+import {operationCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 import {isBricoDemo,versionLabel,versionOptions} from '../server/brico.mjs?v=20261129.3';
 import {shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261129.3';
-import {monitor} from './monitor.mjs?v=20261129.8';
-import {editorController} from './editor.mjs?v=20261129.8';
+import {monitor} from './monitor.mjs?v=20261129.9';
+import {editorController} from './editor.mjs?v=20261129.9';
 import {productionLabels,productionRoute} from './production-steps.mjs?v=20261129.7';
 import {countPdfPages} from './proof-file.mjs?v=20261129.5';
-import {nextRound,pdfLimit,posterOffers} from '../server/edition.mjs?v=20261129.8';
+import {nextRound,pdfLimit,posterOffers} from '../server/edition.mjs?v=20261129.9';
 import {axes, matches, targetPlan, participantsOf, projectCatalog} from '../server/targeting.mjs';
 import {
   blank,
@@ -18,7 +18,7 @@ import {
   impactedVersions,
   commonPlan,
   localVariantPrices
-} from '../server/model.mjs?v=20261129.8';
+} from '../server/model.mjs?v=20261129.9';
 import {
   esc,
   info,
@@ -37,7 +37,7 @@ import {
   checks,
   filterStores,
   euros
-} from './views.mjs?v=20261129.8';
+} from './views.mjs?v=20261129.9';
 import {
   setupChat
 } from './chat.mjs?v=20261129.3';

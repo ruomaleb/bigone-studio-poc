@@ -1,4 +1,4 @@
-import {promoProducts} from './promo-flows.mjs?v=20261129.8';
+import {promoProducts} from './promo-flows.mjs?v=20261129.9';
 // Commercial references already present in the Studio PIM, keyed to the supplied catalogue.
 export const bricoId = 'bd-2704-deco';
 export const isBricoDemo = s => s.op.scenario === 'brico-demo';
