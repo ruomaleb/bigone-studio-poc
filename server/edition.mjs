@@ -57,6 +57,12 @@ export const pdfProofs = x => (x.proofs||[]).filter(p=>p.round && p.attachment?.
 export const nextRound = x => (pdfProofs(x).at(-1)?.round || 0)+1;
 export const pdfLimit = 12 * 1024 * 1024;
 
+export function commercialVersions(s,x) {
+  return x.commercialVersions ?? (s.config?.versions||[])
+    .filter(v=>!x.scope || x.scope==='Toutes' || v.id===x.scope)
+    .map(({id,name})=>({id,name}));
+}
+
 function briefContent(s,x) {
   const plan=compose(s,x);
   const {id,title,network,start,end}=s.op;
@@ -94,7 +100,8 @@ export function publishPdf(s,x,attachment,pages) {
   x.attachment=attachment;
   x.file='';
   x.proofs=x.proofs.filter(p=>p.revision!==x.revision);
-  x.proofs.push({revision:x.revision,round,pages,mode:'file',attachment,blocks:[],sent:stamp(),briefVersion:x.layoutBrief.version});
+  x.proofs.push({revision:x.revision,round,pages,mode:'file',attachment,blocks:[],sent:stamp(),
+    briefVersion:x.layoutBrief.version,commercialVersions:commercialVersions(s,x)});
   x.state='En revue';
   x.review=false;
   x.layoutDirty=false;
@@ -186,6 +193,7 @@ export function reviewerState(s,x) {
   const proofs=pdfProofs(x), revisions=new Set(proofs.map(p=>p.revision));
   return {op:{id:s.op.id,title:s.op.title,closed:!!s.op.closed},supports:[{
     id:x.id,name:x.name,state:x.state,revision:x.revision,pages:x.pages,review:x.review,
+    commercialVersions:commercialVersions(s,x),
     comments:(x.comments||[]).filter(c=>revisions.has(c.revision)),proofs
   }]};
 }

@@ -1,6 +1,6 @@
 import {isSupportTypology} from './support-typologies.mjs?v=20261129.6';
 import {storeKits,changeKit,kitOptions} from './kit.mjs?v=20261129.3';
-import {editLayout, submitBrief, annotate, preserveProof, pdfProofs, briefOutdated} from './edition.mjs?v=20261129.5';
+import {editLayout, submitBrief, annotate, preserveProof, pdfProofs, briefOutdated} from './edition.mjs?v=20261129.7';
 import {bricoId, isBricoDemo, catalogueId, catalogueUrl, bricoProducts, bricoPreparationSupports, bricoVersions, usesBricoVersions, updateBricoVersionNames, bonialId, bricoBonial, missingBonialUnit} from './brico.mjs?v=20261129.6';
 import {axes, demoNetwork, demoGroups, participantsOf, targetPlan, networkText, demoId, demoFields} from './targeting.mjs';
 const MODELES = {

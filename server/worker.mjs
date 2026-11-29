@@ -1,6 +1,6 @@
 import {initPilot,changeKit} from './kit.mjs?v=20261129.3';
 import {storeRender,readRender} from './kit-files.mjs';
-import {reviewerState, annotate, pdfProofs, pdfLimit, publishPdf} from './edition.mjs?v=20261129.5';
+import {reviewerState, annotate, pdfProofs, pdfLimit, publishPdf} from './edition.mjs?v=20261129.7';
 import {
   example,
   bricoExample,
@@ -10,7 +10,7 @@ import {
   forRole,
   mutate,
   required
-} from './model.mjs?v=20261129.6';
+} from './model.mjs?v=20261129.7';
 import {
   answer
 } from './assistant.mjs';
@@ -100,7 +100,7 @@ async function dispatch(req, env) {
   const url = new URL(req.url),
     path = url.pathname;
   if (path === '/health') return {
-    version: '2026-11-29.6',
+    version: '2026-11-29.7',
     ok: true
   };
   required(req.method === 'POST', 'Méthode indisponible.', 405);

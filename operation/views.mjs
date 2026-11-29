@@ -1,6 +1,6 @@
 import {isSupportTypology, supportTypologies, supportTypology} from '../server/support-typologies.mjs?v=20261129.6';
 import {kitDemand,kitOptions} from '../server/kit.mjs?v=20261129.3';
-import {operationCatalogue,sourceCatalogue} from '../server/catalogue.mjs?v=20261129.3';
+import {operationCatalogue,sourceCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.7';
 import {isBricoDemo, missingBonialUnit, displayVersions, versionLabel, versionOptions} from '../server/brico.mjs?v=20261129.3';
 import {participantsOf} from '../server/targeting.mjs';
 import {
@@ -285,7 +285,7 @@ export function supports(s, q, prodMode = false) {
   const listing = prodMode ? card('Supports en production', none('De la composition à la validation du PDF.') +
     '<div class="filters">' + viewFilter('state','État du support',[...new Set(s.supports.map(y=>y.state).filter(Boolean))].sort(),state) + '</div>' +
     (!visible.length ? none('Aucun support pour ces critères.') : '') + (s.kit ? link(route('production',{vue:'kit'}),'Atelier digital') : '') +
-    table(['Support','Révision','État',''], visible.map(y => tr(esc(y.name), esc('R' + y.revision), tag(y.state,y.review ? 'warn' : ''), editorLinks(y.id))))) :
+    table(['Support','Révision','État',''], visible.map(y => tr(esc(productionSupportName(s,y)), esc('R' + y.revision), tag(y.state,y.review ? 'warn' : ''), editorLinks(y.id))))) :
     preparationSupports(s,q);
   if (!x) return listing;
   const ps = s.products.filter(p => x.products.includes(p.id)),
@@ -313,12 +313,12 @@ export function supports(s, q, prodMode = false) {
         .id) : '') +
       (archived.products?.length ? table(['Référence', 'Page', 'Prix TTC'], archived.products.map(p => tr(esc(p.name || p.id), esc(p.page || '—'), esc(euros(p
         .price))))) : none('Aucun relevé produit conservé pour cette décision.')) : none('Cette révision est indisponible dans ce dossier.');
-    return listing + card(x.name + ' · BAT R' + revision, details, link(route('production', {
+    return listing + card(productionSupportName(s,x) + ' · BAT R' + revision, details, link(route('production', {
       id: x.id
     }), 'Revenir au BAT actuel'));
   }
   const changes = reviewChanges(s, x);
-  return listing + card(x.name + ' · BAT R' + x.revision, editorLinks(x.id,pg) + tag(x.state) + (changes.length ? '<details><summary>Modifications depuis la dernière revue (' + changes
+  return listing + card(productionSupportName(s,x) + ' · BAT R' + x.revision, editorLinks(x.id,pg) + tag(x.state) + (changes.length ? '<details><summary>Modifications depuis la dernière revue (' + changes
       .length + ')</summary><ul>' + changes.map(text => '<li>' + esc(text) + '</li>').join('') + '</ul></details>' : '') + (x.review ? ' ' + tag(
       'Nouvelle revue requise', 'warn') : '') + '<p>Décision attendue · ' +
     esc(x.decider) + '</p><div class="filters">' + sel('batpage', 'Page du BAT', Array.from({
