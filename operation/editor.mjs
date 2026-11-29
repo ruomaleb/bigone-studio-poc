@@ -1,7 +1,7 @@
 import {sourceCatalogue,productFamily,isDigitalCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.7';
 import {mountProof,proofBytes} from './proof-file.mjs?v=20261129.5';
-import {compose,pdfProofs,photo,visuals} from '../server/edition.mjs?v=20261129.7';
-import {esc,euros,link,route,priorityNames} from './views.mjs?v=20261129.7';
+import {compose,pdfProofs,photo,visuals,canDerivePosters,posterOffers} from '../server/edition.mjs?v=20261129.8';
+import {esc,euros,btn,link,route,priorityNames} from './views.mjs?v=20261129.8';
 import {productionLabels,productionRoute,productionStage,hasApprovedPdf,timeline,versionContext,briefDetails,briefDownload,stageContent,reviewActions} from './production-steps.mjs?v=20261129.7';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -100,11 +100,14 @@ export function editorController({context,save,api,notify,render}) {
     const pins=editing||preview?'':threads.filter(c=>c.page===page).map(c=>'<button class="ed-pin '+(c.resolved?'resolved ':'')+(activeThread===c.id?'active':'')+'" style="left:'+c.x+'%;top:'+c.y+'%" data-ed="focus" data-id="'+esc(c.id)+'" aria-label="Commentaire '+((x.comments||[]).indexOf(c)+1)+'">'+((x.comments||[]).indexOf(c)+1)+'</button>').join('');
     const sourceLabel=mode==='bat' && plan?'PDF déposé · BAT '+plan.round:'Composition Studio';
     const correction=mode==='bat' && !reviewer && x.state==='En corrections' && x.history?.findLast(h=>h.decision==='En corrections')?.comment;
-    const toolbar=editing?(source || isDigitalCatalogue(x) || x.pages>1 ? link(url(v,'apercu',page),productionLabels.apercu,'quiet'):'')+
+    const posters=editing && !s.op.closed && canDerivePosters(s,x) && posterOffers(s,x,page).length ?
+      btn('derive-posters','Décliner en affiches A1',x.id+'|'+page,'ed-btn') : '';
+    const toolbar=editing?(source || isDigitalCatalogue(x) || x.pages>1 ? link(url(v,'apercu',page),productionLabels.apercu,'quiet'):'')+posters+
       (!locked?action('brief',x.layoutBrief?'Actualiser le brief':'Transmettre le brief'):''):
       preview?link(url(v,'fer',page),'Revenir à la composition','quiet'):mode==='bat'?reviewActions(v,action):'';
-    return '<section class="ed-work" aria-label="'+productionLabels[mode]+'"><header class="ed-header"><div>'+
+    return '<section class="ed-work'+(x.posterSource?' ed-poster':'')+'" aria-label="'+productionLabels[mode]+'"><header class="ed-header"><div>'+
       (!reviewer?link(route('production',{id:x.id,page}),'← Dossier du support','quiet'):'<small>Accès relecteur</small>')+
+      (!reviewer&&x.posterSource?link(route('production',{id:x.posterSource.id,atelier:'fer',page:x.posterSource.page}),'Catalogue · page '+x.posterSource.page,'quiet'):'')+
       '<h1>'+esc(productionSupportName(s,x))+'</h1><p>'+esc(s.op.title)+(plan?' · '+plan.pages+' page'+(plan.pages>1?'s':''):'')+' · '+esc(x.state)+'</p>'+
       '<p class="ed-version-context">'+esc(versionContext(s,x,versionProof))+'</p></div><div class="ed-tools">'+
       StudioNavigation.focusButton()+toolbar+'</div></header>'+(!reviewer?timeline(v):'')+

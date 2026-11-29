@@ -6,13 +6,16 @@ export const supportTypologies = {
   'publicite-digitale': 'Publicité Digitale'
 };
 
+export const promoTypology = 'flux-promo';
+export const matrixTypologies = {...supportTypologies,[promoTypology]:'Flux promo'};
+
 export function isSupportTypology(value) {
   return typeof value === 'string' && Object.hasOwn(supportTypologies, value);
 }
 
 // Existing dossiers only carried a support name and a production family.
 export function supportTypology(support) {
-  if (isSupportTypology(support.typology)) return support.typology;
+  if (support.typology===promoTypology || isSupportTypology(support.typology)) return support.typology;
   const name = [support.type, support.name].filter(Boolean).join(' ').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
   if (/\b(iab|display|dooh|rtb|programmatique|sea|paid|sponsor\w*|ads)\b|publicite digitale/.test(name)) return 'publicite-digitale';
   if (/\b(ooh|presse|radio|cinema|television|tv)\b|affichage publicitaire|\b4\s*[x×]\s*3\b/.test(name)) return 'publicite';

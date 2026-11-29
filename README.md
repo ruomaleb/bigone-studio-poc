@@ -3,6 +3,7 @@
 Prototype Nanotera : Pilotage, Préparation, Production et Administration.
 
 - Application : https://ruomaleb.github.io/bigone-studio-poc/
+- Version **2026-11-29.8**. La matrice conserve les colonnes de la typologie même sans produit affecté et présente les destinations Flux promo. Depuis une page du catalogue, les produits placés peuvent être déclinés en affiches A1 dans l’éditeur de production.
 - Version **2026-11-29.7**. Le catalogue imprimé réunit Composition, Édition et relecture, puis Version validée. La version commerciale est affichée et conservée avec le PDF des nouveaux BAT.
 - Version **2026-11-29.6**. Les supports à préparer se filtrent par typologie et par format. Le classement est modifiable dans le dispositif. La matrice d’affectation présente les produits en lignes et les supports en colonnes, avec enregistrement groupé des sélections.
 - Version **2026-11-29.5**. Production des supports en quatre étapes : composition, brief infographie téléchargeable, relecture des PDF déposés, validation à partir du BAT 3. Les PDF et les commentaires restent consultables par version.

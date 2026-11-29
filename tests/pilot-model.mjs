@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {blank,bricoExample,mutate,forRole,upgradeDemo,importRows} from '../server/model.mjs';
 import {initPilot,kitDemand} from '../server/kit.mjs';
 import {supportTypology} from '../server/support-typologies.mjs';
+import {promoColumns,promoProducts} from '../server/promo-flows.mjs';
+import {compose} from '../server/edition.mjs';
 const s=initPilot(bricoExample(),blank);
 const [a,b,c,d]=s.stores;
 function reply(shop,changes){mutate(s,'reply',{store:shop.id,confirm:true,reply:{...s.replies[shop.id],...changes}},null);}
@@ -108,3 +110,29 @@ mutate(assignmentDossier,'support',{id:secondSupport.id,step:'setup',format:seco
 assert.deepEqual(secondSupport.products,preEdit);
 assert.equal(supportTypology(secondSupport),'publicite');
 console.log('PASS typologies existantes, affectations groupées atomiques, contrôle des versions et conservation des produits à la modification du dispositif.');
+
+const promos=bricoExample();
+const partner=promos.flows.find(f=>f.name==='Bonial');
+const amount=promoProducts(promos,partner.v,partner.name).length;
+assert.deepEqual(promoColumns(promos).map(c=>c.name),['BigOne','Bonial','Shopfully','Fid’me','Deepreach','Tiendeo','Flux offre Brico-déco']);
+assert.equal(promoColumns(promos).find(c=>c.name==='Shopfully').products.length,0);
+const changeDestinations=changes=>mutate(promos,'supportAssignments',{changes},null);
+changeDestinations([{id:'promo:bonial',add:[],remove:['bd-03']},{id:'promo:shopfully',add:['bd-03'],remove:[]}]);
+assert.equal(promoProducts(promos,partner.v,partner.name).length,amount-1);
+assert.equal(promoColumns(promos).find(c=>c.name==='Shopfully').products[0],'bd-03');
+mutate(promos,'flow',{id:partner.id,step:'check'},null);
+mutate(promos,'flow',{id:partner.id,step:'generate'},null);
+assert.equal(partner.rows.length,amount-1);
+assert(!partner.rows.some(r=>r.reference==='bd-03'));
+changeDestinations([{id:'promo:bonial',add:['bd-03'],remove:[]}]);
+assert.equal(partner.stage,'À contrôler');
+assert.equal(partner.archive[0].rows.length,amount-1);
+const parent=promos.supports[0];
+const posterProducts=['bd-01','bd-02','bd-03'];
+const posters={id:parent.id,page:2,products:posterProducts};
+assert(mutate(promos,'derivePosters',posters,null));
+const set=promos.supports.at(-1);
+assert.deepEqual(compose(promos,set).blocks.filter(b=>b.kind==='product').map(b=>[b.id,b.page]),posterProducts.map((id,i)=>[id,i+1]));
+assert.equal(set.format,'A1 · 594 × 841 mm');
+assert.equal(mutate(promos,'derivePosters',posters,null),false);
+console.log('PASS Flux promo, produit exclu du CSV, fichier précédent conservé et trois affiches A1 dans un support réutilisable.');
