@@ -3,6 +3,7 @@
 Prototype Nanotera : Pilotage, Préparation, Production et Administration.
 
 - Application : https://ruomaleb.github.io/bigone-studio-poc/
+- Version **2026-11-29.2**. Les entrées Produits et Production des dossiers issus du modèle Brico-déco pointent vers le dossier de travail. Les éditions E-catalogue affichent les noms des versions. Les engagements du scénario proposent les kits A, B, C et les packs CRM.
 - Version **2026-11-29.1**. Le nom de l’opération ouvre le sélecteur en haut du menu latéral.
 - Version **2026-11-28.8**. Dans Pilotage → Créer une opération, sélectionner le réseau Nanotera et le modèle **Brico-déco · démonstration Nanotera**. Le nouveau dossier contient les versions restreinte, classique et large et six magasins fictifs. Dans Participants, ouvrir les engagements puis charger les réponses de démonstration pour consulter par magasin la version retenue, les exemplaires du tract, les kits PLV et le pack digital. Pour la version classique, compléter le conditionnement de Gaia, placer la lampe dans l’E-catalogue, valider le BAT et déposer le CSV Bonial en recette. Studio affiche le reçu de test dans la fiche du flux.
 - Version **2026-11-28.6**. La matrice de flux par version et destination ouvre les contrôles et les éditions territoriales. L’administration réseau se trouve dans le menu latéral. Les réglages de la mécanique sont accessibles en haut à droite du dossier.

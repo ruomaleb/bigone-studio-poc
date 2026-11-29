@@ -258,7 +258,7 @@ function ads() {
     'Publicité digitale', '<div class="settings">' + ck('ads.1', data.ads[1], 'Proposer le kit média') + '</div>' + tbl(['Kit média proposé',
       'Budget local recommandé (€ HT)'
     ], data.digitalKits.map((k, i) => tr(field('digitalKits.' + i + '.name', k.name, 'Nom du kit média ' + (i + 1), 'text', 'required maxlength="65"'), field(
-      'digitalKits.' + i + '.budget', k.budget, 'Budget recommandé du kit ' + (i + 1), 'number', 'min=".01" step=".01" required')))) + '<div class="arow gap">' +
+      'digitalKits.' + i + '.budget', k.budget, 'Budget recommandé du kit ' + (i + 1), 'number', 'min="0" step=".01" required')))) + '<div class="arow gap">' +
     btn('Ajouter un kit média', 'addDigital', 'small', 'plus') +
     '<span class="subtle">BigOne Digital · recommandations à reporter, montants de démonstration.</span></div>') + section('Autres médias', '<div class="rows">' +
     row('<b>Presse</b>', ck('ads.2', data.ads[2], 'Proposer')) + row('<b>Affichage extérieur (OOH)</b>', ck('ads.3', data.ads[3], 'Proposer')) + '</div>')
@@ -320,7 +320,7 @@ function media() {
       'number', 'min="1" step="1" required style="width:140px"')) + '</div>';
     if (i === 1) sub = '<div class="fields">' + fld('Kit à activer', sel('reply.digital', dk().id, data.digitalKits.map(k => [k.id, k.name]),
         'Kit média retenu')) + fld('Mon budget local retenu (€ HT)', field('reply.budget', r.budget ?? dk().budget, 'Budget local retenu', 'number',
-        'min=".01" step=".01" required')) + '</div><div class="hint">Budget recommandé · ' + eur(dk().budget) +
+        'min="' + (dk().budget === 0 ? '0' : '.01') + '" step=".01" required')) + '</div><div class="hint">Budget recommandé · ' + eur(dk().budget) +
       ' HT · référence BigOne Digital (exemple)</div>';
     return '<section class="section"><div class="arow"><h3>' + mediaNames[i] + '</h3>' + ck('reply.media.' + i, r.media[i], 'Activer') + '</div>' + (i < 2 ? (
       r.media[i] ? sub : '<span class="hint">' + (i === 0 ? data.pages + ' pages' : data.digitalKits.length +
@@ -359,7 +359,9 @@ function issue() {
   if (!must() && !R().yn) return ['entry', 'Renseignez votre participation.'];
   if (!yes()) return null;
   if (data.ads[0] && R().media[0] && !(R().copies > 0)) return ['media', 'Indiquez le nombre d’exemplaires du tract.'];
-  if (data.ads[1] && R().media[1] && !(mediaCost() > 0)) return ['media', 'Indiquez le budget local retenu pour le kit digital.'];
+  if (data.ads[1] && R().media[1] && !(mediaCost() >= (dk().budget === 0 ? 0 : .01))) {
+    return ['media', 'Indiquez le budget local retenu pour le kit digital.'];
+  }
   return null
 }
 

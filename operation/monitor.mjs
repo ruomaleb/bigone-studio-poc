@@ -1,5 +1,5 @@
 import {flowBoard,boardParams} from './flow-board.mjs?v=20261128.8';
-import {catalogueId,bricoId} from '../server/brico.mjs?v=20261128.8';
+import {catalogueId,bricoId,versionLabel} from '../server/brico.mjs?v=20261128.8';
 import {esc,tag,btn,card,table,route,link,field,euros,flows} from './views.mjs?v=20261128.8';
 import {eligible} from '../server/model.mjs';
 import {photo} from '../server/edition.mjs';
@@ -28,15 +28,15 @@ export function monitor(s,q) {
     'Support du dossier · '+esc(catalogue.state)+' · R'+esc(catalogue.revision)+'.';
   const currentEditions=configuredEditions.filter(([, ,v])=>!version||v===version);
   if(view==='editions'){
-    return card('Flux E-catalogue',back+'<p>'+esc(s.op.title)+' · '+currentEditions.length+(currentEditions.length===1?' édition territoriale':' éditions territoriales')+(version?' · '+esc(version):'')+' · '+catalogueInfo+'</p>'+link(route('production',{id:catalogue.id}),'Ouvrir le support E-catalogue')+
-      table(['Document','Édition','Assortiment','Produits','Aperçu Studio'],currentEditions.map(([id,title,v])=>tr(esc(id),esc(title),v,eligible(s,v).length,
-        go('visuels','Ouvrir les visuels',{...detailParams,edition:id})+' '+go('enrichis','Contenus enrichis',{...detailParams,edition:id})+' '+btn('pilot-copy','Copier le lien Studio',route('flux',{vue:'visuels',edition:id}))))));
+    return card('Flux E-catalogue',back+'<p>'+esc(s.op.title)+' · '+currentEditions.length+(currentEditions.length===1?' édition territoriale':' éditions territoriales')+(version?' · '+esc(versionLabel(s,version)):'')+' · '+catalogueInfo+'</p>'+link(route('production',{id:catalogue.id}),'Ouvrir le support E-catalogue')+
+      table(['Document','Édition','Version','Produits','Aperçu Studio'],currentEditions.map(([id,title,v])=>tr(esc(id),esc(title),esc(versionLabel(s,v)),eligible(s,v).length,
+        go('visuels','Ouvrir les visuels',{...detailParams,edition:id})+' '+go('enrichis','Contenus enrichis',{...detailParams,edition:id})+' '+btn('pilot-copy','Copier le lien Studio',route('flux',{...detailParams,vue:'visuels',edition:id}))))));
   }
   if(view==='visuels'||view==='enrichis'){
     if(!doc||!currentEditions.includes(doc))return card('Édition introuvable',go('editions','Retour aux éditions',detailParams));
     const products=eligible(s,doc[2]), lookup=id=>products.find(p=>p.id===id);
     const nav='<div class="actions">'+go('editions','← Éditions',detailParams)+go('visuels','Visuels d’accueil',{...detailParams,edition:doc[0]})+go('enrichis','Contenus enrichis',{...detailParams,edition:doc[0]})+'</div>';
-    const context='<p>'+esc(doc[0])+' · '+esc(doc[1])+' · '+doc[2]+' · '+products.length+' offres · '+esc(s.op.start)+' au '+esc(s.op.end)+'</p>';
+    const context='<p>'+esc(doc[0])+' · '+esc(doc[1])+' · '+esc(versionLabel(s,doc[2]))+' · '+products.length+' offres · '+esc(s.op.start)+' au '+esc(s.op.end)+'</p>';
     if(view==='visuels'){
       const gallery=homeOffers.map(lookup).filter(Boolean);
       return card('Visuels de la page d’accueil',nav+context+(gallery.length?'<div class="kit-gallery">'+gallery.map((p,i)=>'<a href="'+esc(route('produits',{id:p.id}))+'"><div><small>NANOTERA · BRICO-DÉCO</small><h3>'+esc(p.name)+'</h3><strong>'+esc(euros(p.price))+'</strong><small>Emplacement '+(i+1)+'</small></div><img src="'+esc(photo(s,p))+'" alt="'+esc(p.name)+'"></a>').join('')+'</div>':'<p>Aucun emplacement d’accueil configuré pour cette édition.</p>'));

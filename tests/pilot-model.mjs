@@ -41,3 +41,24 @@ mutate(legacy,'flow',{id:flow.id,step:'generate'},null);assert(flow.rows.length>
 const imported=importRows([{col:'operations',id:'bd-2704-deco',data:{nom:'Brico-déco'}}],'bd-2704-deco');
 assert.equal(imported.flows.filter(f=>f.name==='Bonial').length,1);
 console.log('PASS import partagé et reprise des dossiers Brico-déco, conservation des données et contrôle Bonial.');
+
+const demoId='qa-brico-recette';
+const demo=importRows([{col:'operations',id:demoId,data:{nom:'Brico-déco recette',reseau:'Nanotera',scenario:'brico-demo'}}],demoId);
+assert.deepEqual(demo.config.kits.map(k=>k.name),['Kit A','Kit B','Kit C']);
+assert.deepEqual(demo.config.digitalKits.map(k=>[k.name,k.budget]),[['CRM',0],['CRM + 400 €',400],['CRM + 650 €',650]]);
+mutate(demo,'openEngagements',{},null);
+const firstStore=demo.stores[0];
+const confirmed={yn:'yes',v:'V1',media:{1:true},digital:'mix',budget:0};
+mutate(demo,'reply',{store:firstStore.id,confirm:true,reply:confirmed},null);
+assert.equal(demo.replies[firstStore.id].budget,0);
+assert.throws(()=>mutate(demo,'reply',{store:firstStore.id,confirm:true,reply:{...confirmed,digital:'display'}},null),/budget positif/);
+mutate(demo,'demoReplies',{},null);
+assert.equal(demo.replies[demo.stores[1].id].budget,400);
+const pack=demo.config.digitalKits[1];
+Object.assign(pack,{name:'Display',budget:300});
+demo.replies[demo.stores[1].id].budget=300;
+Object.assign(demo.config.digitalKits[2],{name:'Pack configuré',budget:780});
+upgradeDemo(demo);
+assert.deepEqual([pack.name,pack.budget,demo.replies[demo.stores[1].id].budget],['CRM + 400 €',400,400]);
+assert.equal(demo.config.digitalKits[2].budget,780);
+console.log('PASS choix Brico-déco · kits A/B/C · CRM à zéro · reprises des montants simulés et paramétrages conservés.');
