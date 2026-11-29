@@ -168,7 +168,7 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       await gaia.waitFor();
       await p.getByRole('link',{name:'Aperçu E-catalogue'}).click();
       await p.getByRole('region',{name:'Aperçu E-catalogue'}).locator('.ed-paper [data-block="bd-03"]').waitFor();
-      await p.getByRole('link',{name:/^Composition/}).click();
+      await p.getByRole('link',{name:'Revenir à la composition',exact:true}).click();
       await gaia.click();
       const width=p.getByLabel('Largeur (%)');
       await width.fill('40');
@@ -441,7 +441,7 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
     await rev.goto(invitation);
     await rev.getByText('Accès relecteur').waitFor();
     assert(await rev.locator('#operation-settings').isHidden());
-    assert.equal(await rev.getByRole('link',{name:/^Composition/}).count(),0);
+    assert.equal(await rev.getByRole('navigation',{name:'Étapes de production'}).count(),0);
     await rev.locator('.ed-thumb').nth(1).click();
     await rev.locator('.ed-paper[data-proof-ready=true] canvas').waitFor();
     await rev.locator('.ed-paper').click({position:{x:120,y:100}});
