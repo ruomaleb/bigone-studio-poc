@@ -4,7 +4,7 @@ import {kitOptions} from '../server/kit.mjs?v=20261129.3';
 import {operationCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 import {isBricoDemo,versionLabel,versionOptions} from '../server/brico.mjs?v=20261129.3';
 import {shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261129.3';
-import {monitor} from './monitor.mjs?v=20261129.9';
+import {monitor} from './monitor.mjs?v=20261130.2';
 import {editorController} from './editor.mjs?v=20261129.9';
 import {productionLabels,productionRoute} from './production-steps.mjs?v=20261129.7';
 import {countPdfPages} from './proof-file.mjs?v=20261129.5';
@@ -237,17 +237,27 @@ function operationDirectory(destination){
   else if(params.get('mode')==='essai')q.set('mode','essai');
   return {kind, q, href:'../#contenus--'+kind+'?'+q};
 }
-let operationList;
+let directoryList;
+async function availableOperations(){
+  const access=Boolean(readStore('bos-code'));
+  if(directoryList?.access!==access){
+    const request=StudioDirectory.readDocs({col:'eq.operations',select:'id,data'},AbortSignal.timeout(8000))
+      .then(rows=>projectCatalog({operations:rows.map(({id,data})=>({...data,id})),supports:[],magasins:[]},access).operations);
+    directoryList={access,request};
+    request.catch(()=>{if(directoryList?.request===request)directoryList=null;});
+  }
+  return directoryList.request;
+}
+async function dossierOrganizations(){return StudioDirectory.organizations(await availableOperations());}
 function operationMenu(page, operation) {
   const {kind,q,href} = operationDirectory(page);
   return {title:operation.title, directory:href, choices:async () => {
-    if (!operationList) {
-      const rows = await StudioDirectory.readDocs({col:'eq.operations',select:'id,data'},AbortSignal.timeout(8000));
-      const operations = rows.map(({id,data})=>({...data,id}));
-      operationList = projectCatalog({operations, supports:[], magasins:[]},Boolean(readStore('bos-code'))).operations;
-    }
+    const operationList=await availableOperations();
     const role = readStore('bos-role');
-    return operationList.filter(o=>o.id!==operation.id && StudioDirectory.suivi(o) && (page!=='flux' || !o.cloture || role==='responsable'))
+    const organization=StudioDirectory.organizationId(operation.network);
+    return operationList.filter(o=>o.id!==operation.id && StudioDirectory.suivi(o) &&
+      (!organization||StudioDirectory.organizationId(StudioDirectory.organizationName(o))===organization) &&
+      (page!=='flux' || !o.cloture || role==='responsable'))
       .sort((a,b)=>Number(Boolean(a.cloture))-Number(Boolean(b.cloture)) || a.nom.localeCompare(b.nom,'fr'))
       .map(o=>({label:o.nom,href:'../'+StudioDirectory.target(kind,o,q,role)}));
   }};
@@ -282,6 +292,12 @@ function dossierHeader(){
   const state=ctx?.state;
   const accountRole=slot?'Magasin':limited?'Relecteur':role?StudioHeader.roleLabel(role):
     ctx?.workspace.startsWith('shared:')?'Responsable':archive?'Archives':ctx?'Démonstration':'Consultation';
+  StudioHeader.organizationPicker(limited?null:{name:state?.op.network||StudioDirectory.selectedOrganization(),role:accountRole,
+    choices:dossierOrganizations,onSelect:organization=>{
+      StudioDirectory.selectOrganization(organization);
+      const {page}=current();
+      location.assign(operationDirectory(page==='configurer'?'informations':page).href);
+    }});
   StudioHeader.profile({name:slot?state?.stores[0]?.name:limited?null:name,role:accountRole,active:!!code,
     rights:limited?null:'../#administration--droits',onAccess:limited?null:showDossierAccess,
     onSignOut:!limited&&(code||shared&&ctx)?()=>{StudioHeader.forgetAccess();location.assign('../#accueil');}:null});

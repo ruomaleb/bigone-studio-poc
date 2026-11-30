@@ -7,13 +7,13 @@
 <title>BigOne Studio</title>
 <link rel="preload" as="font" type="font/otf" href="assets/fonts/gilmer-400.otf" crossorigin>
 <link rel="preload" as="font" type="font/otf" href="assets/fonts/diagramm-700.otf" crossorigin>
-<link rel="stylesheet" href="assets/studio.css?v=2026-11-30.1">
+<link rel="stylesheet" href="assets/studio.css?v=2026-11-30.2">
 <link rel="stylesheet" href="assets/product-sheet.css?v=9">
 </head>
 <body>
 <a class="skip-link" href="#view">Aller au contenu</a>
 <div class="app">
-  <header class="app-header">
+  <header class="app-header studio-header">
     <a class="brand" href="#accueil" aria-label="BigOne Studio — vue d’ensemble"><img src="assets/bigone-logo.png" alt="BigOne" width="36" height="36"><span>Studio</span></a>
     <nav class="global-nav" aria-label="Espaces Studio"><a href="#accueil" data-v="pilotage"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Pilotage</span></a><a href="#contenus--operations" data-v="preparation"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="8" cy="7" r="3" fill="white"/><circle cx="16" cy="17" r="3" fill="white"/></svg><span>Préparation</span></a><a href="#contenus--produits" data-v="produits"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h9l9 9-8 8-10-10Z"/><circle cx="8" cy="9" r="1.4"/></svg><span>Produits</span></a><a href="#contenus--assets" data-v="production"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg><span>Production</span></a></nav>
     <div class="studio-header-actions">
@@ -30,15 +30,15 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="assets/visuels.js?v=2026-11-28.2"></script>
 <script src="assets/product-sheet.js?v=8"></script>
-<script src="assets/studio-directory.js?v=20261130.1"></script>
+<script src="assets/studio-directory.js?v=20261130.2"></script>
 <script src="assets/studio-navigation.js?v=20261129.1"></script>
-<script src="assets/studio-header.js?v=20261130.1"></script>
+<script src="assets/studio-header.js?v=20261130.2"></script>
 <script src="assets/list-filters.js?v=20261128.6"></script>
 <script>
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PUBLIC=true;
-const VERSION='2026-11-30.1';
+const VERSION='2026-11-30.2';
 const STATUTS=[['amonter','À monter'],['maquette','BAT en préparation'],['bat','BAT prêt à relire'],['corrections','Corrections'],['valide','Approuvé'],['livre','Remis']];
 const CHECKS=[['donnees','Prix et libellés conformes aux données'],['mentions','Mentions légales présentes'],['logos','Logos et signature'],['charte','Charte graphique respectée'],['fiche','Conforme à la fiche technique'],['comparaison','PDF de comparaison relu'],['natifs','Fichiers natifs déposés']];
 const RAYONS=['Fruits et légumes','Boucherie','Poissonnerie','Crèmerie','Épicerie salée','Épicerie sucrée','Vins et alcools','Entretien','Décoration de Noël','Jouets','Fêtes','Bricolage','Mode','High Tech','Frais','Épicerie'];
@@ -56,6 +56,7 @@ const S={operations:[],produits:[],magasins:[],supports:[],taches:[],journal:[],
 let db=null,status='loading',cur=null,timer=null;
 let planningOpen=false,suiviOpen=false;
 let operationQuery='';
+let activeOrganization='';
 try{cur=localStorage.getItem('bos-op')||null}catch(e){}
 let contexteOperation=cur;
 
@@ -89,7 +90,7 @@ function controles(p,prix){const b=[],a=[],px=prix===undefined?p.prix:prix,o=S.o
 const mecaTxt=p=>p.mecanique||(p.mecaType==='lot'?'Lot de '+(p.lotQte||'?'):p.mecaType==='cond'?'Avantage : '+(p.condition||'condition à préciser'):p.mecaType==='remise'?MECA.remise:'');
 const nbBloq=ps=>ps.reduce((n,p)=>n+controles(p).b.length,0);
 const opById=id=>S.operations.find(o=>o.id===id);
-const sorted=()=>[...S.operations].sort((a,b)=>(a.debut||'').localeCompare(b.debut||''));
+const sorted=()=>S.operations.filter(o=>!activeOrganization||sameOrganization(resOp(o),activeOrganization)).sort((a,b)=>(a.debut||'').localeCompare(b.debut||''));
 const prodsOf=id=>S.produits.filter(p=>p.op===id);
 const supsOf=id=>S.supports.filter(s=>s.op===id).sort((a,b)=>a.id.localeCompare(b.id));
 const supportType=s=>s.type==='Flux Tiendeo'?'Flux Shopfully':s.type;
@@ -109,7 +110,8 @@ const offresDe=s=>baseDe(s).institutionnel?[]:prodsOf(s.op).filter(p=>utilise(s,
 const prixDe=(s,p)=>s.prixVar&&s.prixVar[p.id]!=null?s.prixVar[p.id]:p.prix;
 const nbBloqS=s=>offresDe(s).reduce((n,p)=>n+controles(p,prixDe(s,p)).b.length,0);
 const echeance=(s,o)=>s.remise||(typ(s).f==='imprime'?o.remise||decale(o.debut,-8):decale(o.debut,typ(s).f==='flux'?-2:-1));
-const resOp=o=>o.reseau||((o.enseignes||[]).some(e=>/(^|\s)U(\s|$)/.test(e))?'Magasins U':(o.enseignes||[])[0]||'Réseau à préciser');
+const resOp=StudioDirectory.organizationName;
+const sameOrganization=(a,b)=>StudioDirectory.organizationId(a)===StudioDirectory.organizationId(b);
 const magsDe=o=>S.magasins.filter(m=>(m.reseau||'Réseau à préciser')===resOp(o));
 const engDoc=o=>S.engagements.find(e=>e.id===o.id)||{};
 const eng=(o,m)=>{const d=S.engagements.find(e=>e.id===o.id+'__'+m.id);if(d)return {statut:d.statut,supports:d.supports??null,qte:d.qte||{},maj:d.maj||''};const v=engDoc(o)[m.id];return typeof v==='string'?{statut:v,supports:null}:v||{statut:'attente',supports:null}};
@@ -509,7 +511,7 @@ function suiviContent(ops){
    <section class="pac-summary" aria-label="Chiffres du plan"><h2>Le PAC en chiffres</h2>
    ${[[ops.length,'Dossiers ouverts'],[sp.filter(s=>s.statut!=='livre').length,'Supports en production'],
      [sp.filter(s=>s.statut==='bat'&&!revisionRequise(s)).length,'BAT à examiner'],[ano,'Anomalies sur les offres utilisées'],
-     [ret,'Jalons en retard'],[S.operations.filter(enCours).length,'Périodes commerciales en cours']].map(([n,label])=>`<div><span>${label}</span><b>${n}</b></div>`).join('')}
+     [ret,'Jalons en retard'],[sorted().filter(enCours).length,'Périodes commerciales en cours']].map(([n,label])=>`<div><span>${label}</span><b>${n}</b></div>`).join('')}
    </section></div>`;
 }
 function journalContent(entries,global){
@@ -522,9 +524,12 @@ function journalContent(entries,global){
 }
 function vAccueil(){
  operationQuery=directoryState().q;
- const ops=sorted().filter(o=>suivi(o)&&!o.cloture);
+ const organizationOperations=sorted();
+ const ops=organizationOperations.filter(o=>suivi(o)&&!o.cloture);
+ const organizationIds=new Set(organizationOperations.map(o=>o.id));
+ const showBrico=!activeOrganization||sameOrganization(activeOrganization,'Nanotera');
  const header=`<div class="hd" id="home-top" tabindex="-1"><div><h1>Plan d’action commerciale</h1></div>
- <div class="row"><a class="btn pri" href="operation/?op=bd-2704-deco&amp;parcours=production">Production Brico-déco</a><a class="btn" href="#contenus--assets?destination=flux&amp;${ROLE==='responsable'?'mode=partage':'parcours=production'}">Mes flux</a><a class="btn" href="operation/?op=bd-2704-deco&amp;assistant=1">✦ &nbsp; Ouvrir la démo Brico-déco</a><button class="btn pri" data-act="new-op"><span aria-hidden="true">+</span> Créer une opération</button></div></div>${banner()}`;
+ <div class="row">${showBrico?'<a class="btn pri" href="operation/?op=bd-2704-deco&amp;parcours=production">Production Brico-déco</a>':''}<a class="btn" href="#contenus--assets?destination=flux&amp;${ROLE==='responsable'?'mode=partage':'parcours=production'}">Mes flux</a>${showBrico?'<a class="btn" href="operation/?op=bd-2704-deco&amp;assistant=1">✦ &nbsp; Ouvrir la démo Brico-déco</a>':''}<button class="btn pri" data-act="new-op"><span aria-hidden="true">+</span> Créer une opération</button></div></div>${banner()}`;
  const covers={operations:'preparation',produits:'produits',assets:'production'};
  const nav=`<nav class="content-doors" aria-label="Accès aux contenus">${Object.entries(covers).map(([k,file])=>`<a href="${directoryLink(k)}"><img src="assets/${file}.webp" width="520" height="520" alt=""><span class="door-caption"><span><strong>${directories[k].label}</strong><small>${directories[k].hint}</small></span><span class="door-open" aria-hidden="true">${uiIcon('arrow')}</span></span></a>`).join('')}</nav>`;
  if(status!=='ok'&&!S.operations.length)return header+nav;
@@ -533,7 +538,7 @@ function vAccueil(){
  <section class="result-panel" id="operation-results" aria-label="Opérations et résultats de recherche">${operationResults()}</section>
  <details class="quiet-panel" id="pac-suivi"${suiviOpen?' open':''}><summary>${uiIcon('priorities')}Actions prioritaires et indicateurs</summary><div id="pac-chiffres">${suiviOpen?suiviContent(ops):''}</div></details>
  <details id="planning" class="planning-block"${planningOpen?' open':''}><summary><span class="planning-label">${uiIcon('calendar')}<span class="planning-title">Planning des opérations</span></span><span class="planning-toggle"><span class="when-closed">Afficher le planning</span><span class="when-open">Masquer le planning</span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary><div class="planning-content">${planningOpen?planningContent():''}</div></details>
- <details class="quiet-panel" id="pac-activity"><summary>${uiIcon('activity')}Activité récente</summary><div>${journalContent(S.journal,true)}</div></details>`)}
+ <details class="quiet-panel" id="pac-activity"><summary>${uiIcon('activity')}Activité récente</summary><div>${journalContent(activeOrganization?S.journal.filter(entry=>organizationIds.has(entry.op)):S.journal,true)}</div></details>`)}
 
 
 /* ---------- Planning repliable dans l’accueil ---------- */
@@ -797,7 +802,8 @@ function productionContent(o,supportKey,revisionKey){
 /* Administration : lecture des référentiels existants, sans simuler des connecteurs ou des droits. */
 const ADMIN_TABS=[['magasins','Magasins','Réseaux et identifiants magasins'],['modeles','Supports et modèles','Familles et jalons réutilisés'],['droits','Utilisateurs et droits','Accès et responsabilités'],['connexions','Connexions','Services et passage vers Media']];
 function vAdministration(tab){let content='';
- const stores=tab==='magasins'?filterList(S.magasins.map(m=>({record:m,name:m.nom,code:m.code,reseau:m.reseau||'Réseau à préciser',identifiant:m.code?'Renseigné':'À renseigner'})),['reseau','identifiant'],['nom','nomDesc','code'],{ids:{reseau:'admin-reseau'}}):null;
+ const stores=tab==='magasins'?filterList(S.magasins.filter(m=>!activeOrganization||sameOrganization(m.reseau,activeOrganization))
+   .map(m=>({record:m,name:m.nom,code:m.code,reseau:m.reseau||'Réseau à préciser',identifiant:m.code?'Renseigné':'À renseigner'})),['reseau','identifiant'],['nom','nomDesc','code'],{ids:{reseau:'admin-reseau'}}):null;
  const ms=stores?stores.visible.map(r=>r.record):[];
  if(tab==='magasins')content=`<section class="card"><div class="card-heading"><div><span class="section-label">Référentiel permanent</span><h2>Magasins</h2></div></div>${stores.toolbar}<p class="muted small">${ms.length} magasin(s). Les engagements, supports retenus et quantités se gèrent dans la préparation de chaque opération.</p>${ms.length?`<div class="scroll"><table><thead><tr><th>Magasin</th><th>Code point de vente</th><th>Réseau</th></tr></thead><tbody>${ms.map(m=>`<tr><td><b>${esc(m.nom)}</b></td><td>${esc(m.code||'—')}</td><td>${esc(m.reseau||'Réseau à préciser')}</td></tr>`).join('')}</tbody></table></div>`:vide('Aucun magasin avec ces critères.')}<p class="small muted">La fiche d’un magasin reste modifiable depuis l’onglet Magasins de son opération. Cet écran rassemble les référentiels en consultation.</p></section>`;
  if(tab==='modeles'){
@@ -820,8 +826,12 @@ function render(){
  }
  const dir=r.v==='contenus'?r.tab:r.v==='production'?'assets':r.v==='preparation'?(r.tab==='offres'?'produits':r.tab==='dispositif'?'supports':'operations'):null;
  const active=dir?directories[dir].nav:r.v==='accueil'?'pilotage':r.v;
- const scopedId=inOp?o?.id:r.v==='contenus'&&needsOperation(dir)?sorted().find(x=>suivi(x)&&x.id===directoryState().op)?.id:null;
- const dossier=scopedId&&opById(scopedId);
+ const selected=r.v==='contenus'&&needsOperation(dir)?opById(directoryState().op):null;
+ const dossier=inOp?o:selected&&suivi(selected)?selected:null;
+ const scopedId=dossier?.id;
+ const organizations=StudioDirectory.organizations(S.operations);
+ const savedOrganization=StudioDirectory.selectedOrganization();
+ activeOrganization=dossier?resOp(dossier):organizations.find(name=>sameOrganization(name,savedOrganization))||'';
  if(r.v==='contenus'&&PUBLIC&&status==='ok'&&dossier&&!classic&&ROLE==='responsable'){
    const href=choiceTarget(dir,dossier);
    if(href.startsWith('operation/')){location.replace(href);return}
@@ -836,10 +846,18 @@ function render(){
  const picker=dossier&&{
    title:dossier.nom,
    directory:directoryLink(dir),
-   choices:S.operations.filter(op=>op.id!==dossier.id&&suivi(op))
+   choices:sorted().filter(op=>op.id!==dossier.id&&suivi(op))
      .sort((a,b)=>Number(Boolean(a.cloture))-Number(Boolean(b.cloture))||compareFrench.compare(a.nom,b.nom))
      .map(op=>({label:op.nom,href:inOp?lien(r.v,op.id,r.v==='preparation'?r.tab:null):choiceTarget(dir,op)}))
  };
+ StudioHeader.organizationPicker({name:activeOrganization,role:CODE?profilAcces():'Consultation',choices:organizations,onSelect:name=>{
+   StudioDirectory.selectOrganization(name);
+   const params=filterParams();
+   for(const key of ['op','reseau','choix-reseau','plan-reseau','journal-op'])params.delete(key);
+   const path=inOp?'#contenus--'+dir:location.hash.split('?')[0]||'#accueil';
+   const next=path+(params.size?'?'+params:'');
+   if(location.hash===next)render();else location.hash=next;
+ }});
  StudioNavigation.draw(StudioNavigation.spaces(urls),active,picker);
  const canConfigure=dossier&&!dossier.cloture&&StudioDirectory.canOpen(dossier,ROLE);
  StudioNavigation.settings(canConfigure?dossierUrl(dossier,'configurer'):null);
@@ -852,7 +870,7 @@ function render(){
  StudioHeader.profile({name:NOM,role:CODE?profilAcces():'Consultation',active:!!CODE,rights:'#administration--droits',
    onAccess:PUBLIC?askCode:null,onSignOut:CODE?()=>{oublierCode();location.reload();}:null});
  const priority={crit:0,warn:1};
- const alertItems=(dossier?[dossier]:S.operations.filter(suivi)).flatMap(actions).filter(x=>x.c!=='ok')
+ const alertItems=(dossier?[dossier]:sorted().filter(suivi)).flatMap(actions).filter(x=>x.c!=='ok')
    .sort((a,b)=>priority[a.c]-priority[b.c]||(a.due||'9999').localeCompare(b.due||'9999'))
    .map(x=>({label:x.t,detail:dossier?x.d:x.o.nom+' · '+x.d,href:x.h,urgent:x.c==='crit'}));
  StudioHeader.alerts(alertItems,dossier?.nom||'Opérations suivies',status==='ok'?'Aucune notification à traiter.':'Chargement des opérations…');
@@ -936,7 +954,7 @@ const refusEch=(s,o,d)=>typ(s).f==='imprime'?(d>=o.debut?'L\'échéance d\'un su
 function fOp(o){
   const res=[...new Set([...S.operations.map(resOp),...S.magasins.map(m=>m.reseau)].filter(n=>n&&n!=='Réseau à préciser'))].sort();
   const source=opById(contexteOperation), selected=source?resOp(source):'';
-  const network=route().v==='administration'?(filterParams().get('reseau')||''):selected;
+ const network=activeOrganization||(route().v==='administration'?(filterParams().get('reseau')||''):selected);
   const defaultNetwork=res.includes(network)?network:res.length===1?res[0]:'';
   form(o?'Nom, réseau et dates':'Nouvelle opération',[{k:'nom',l:'Nom',v:o&&o.nom,req:1},{k:'reseau',l:'Réseau',choices:res,v:o?resOp(o):defaultNetwork,req:1},{k:'enseignes',l:'Enseignes (séparées par des virgules)',v:o?(o.enseignes||[]).join(', '):''},{k:'portee',l:'Portée',t:'select',o:['Nationale','Régionale','Locale'].map(x=>[x,x]),v:o&&o.portee},{k:'debut',l:'Début de la période commerciale',t:'date',v:o&&o.debut,req:1},{k:'fin',l:'Fin de la période commerciale',t:'date',v:o&&o.fin,req:1},...(!o ? [{k:'scenario',l:'Modèle de dossier',t:'select',o:[['','Dossier vierge'],['brico-demo','Brico-déco · démonstration Nanotera']]}] : [])],async r=>{
     if(r.fin<r.debut)return 'La date de fin précède la date de début.';

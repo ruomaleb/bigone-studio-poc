@@ -1,4 +1,4 @@
-import {flowBoard,boardParams} from './flow-board.mjs?v=20261129.9';
+import {flowBoard,boardParams} from './flow-board.mjs?v=20261130.2';
 import {versionLabel} from '../server/brico.mjs?v=20261129.3';
 import {esc,tag,btn,card,table,route,link,field,euros,flows} from './views.mjs?v=20261129.9';
 import {promoProducts} from '../server/promo-flows.mjs?v=20261129.9';
