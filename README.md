@@ -3,6 +3,7 @@
 Prototype Nanotera : Pilotage, Préparation, Production et Administration.
 
 - Application : https://ruomaleb.github.io/bigone-studio-poc/
+- Version **2026-11-30.4**. Les menus déroulants reprennent les contrôles arrondis et les listes de choix de BigOne Media.
 - Version **2026-11-30.3**. Le menu Administration se trouve dans l’en-tête. Les filtres restent accessibles dans leur écran.
 - Version **2026-11-30.2**. Le sélecteur d’organisation filtre les opérations disponibles. Mes flux reprend la présentation des autres pages de dossier, avec sa matrice par version et destination.
 - Version **2026-11-30.1**. Le bandeau donne accès à l’assistant, aux notifications à traiter et au compte Studio depuis le pilotage et les dossiers. Les notifications ouvrent les écrans concernés.

@@ -1,5 +1,6 @@
 /* BigOne Studio — sources et décisions : docs/DESIGN_SYSTEM.md.
    Les polices et le logo proviennent des maquettes du 4 novembre 2026. */
+@import url('./studio-select.css?v=2026-11-30.4');
 @font-face{font-family:Gilmer;src:url('./fonts/gilmer-400.otf') format('opentype');font-style:normal;font-weight:400 500;font-display:block}
 @font-face{font-family:Gilmer;src:url('./fonts/gilmer-700.otf') format('opentype');font-style:normal;font-weight:600 800;font-display:block}
 @font-face{font-family:Diagramm;src:url('./fonts/diagramm-700.otf') format('opentype');font-style:normal;font-weight:600 800;font-display:block}
@@ -351,7 +352,7 @@ details[open]>summary{margin-bottom:8px}
 .filter-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px 12px}
 .filter-fields label,.priority-panel .filter-fields label{display:grid;min-width:0;gap:3px;color:var(--ink);font-size:12px;font-weight:600}
 .filter-fields select{width:100%;max-width:100%;background:var(--surface)}
-.filter-fields select:has(option:checked:not([value=""])){color:var(--violet-text);background:var(--violet-soft);border-color:var(--violet-text);font-weight:600}
+.filter-fields select:has(option:checked:not([value=""])){color:#153997}
 .filter-count{margin:0;color:var(--muted);font-size:12px}
 .catalog-sidebar .list-filters{margin:0;background:var(--surface)}
 .catalog-sidebar .filter-fields{grid-template-columns:minmax(0,1fr)}
@@ -780,15 +781,16 @@ body:has(#product-dialog[open]){overflow:hidden}
 /* Pilotage des flux dans le périmètre du dossier ouvert. */
 .flow-board {min-width:0}
 .board-filters {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px}
-.flow-board .board-query,.flow-board .board-select select,.flow-board .board-date,.flow-board .board-apply {
+.flow-board .board-query,.flow-board .board-date,.flow-board .board-apply {
   display:inline-flex;align-items:center;gap:7px;height:40px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:13px;
 }
+.flow-board .board-query,.flow-board .board-date {border-radius:999px}
 .flow-board .board-query {flex:1 1 175px;max-width:280px;padding:0 13px}
 .board-options {display:contents}.board-toggle {display:none}
 .board-query svg {width:17px;height:17px;flex:none}
 .dossier .flow-board .board-filters .board-query input[type=search],.dossier .flow-board .board-filters .board-date input[type=date] {background:transparent;min-width:0;min-height:0;border:0;border-radius:0;padding:0;font-weight:400}
 .flow-board .board-query input[type=search] {width:100%}
-.flow-board .board-select select {min-height:0;max-width:185px;padding:0 10px;font-weight:600;cursor:pointer}
+.flow-board .board-select select {max-width:185px}
 .flow-board .board-date {padding:0 10px;gap:6px}
 .flow-board .board-date span {color:#495569}
 .flow-board .board-date input[type=date] {width:109px;font-size:12px}
