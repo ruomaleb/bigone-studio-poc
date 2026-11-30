@@ -4,6 +4,7 @@ const brico = {
   title: 'Catalogue Brico-déco',
   description: 'Édition Nanotera Levallois du 19 au 26 novembre 2022. Les pages 2 à 5 présentent les 21 références de l’offre d’origine.',
   pdf: assets + 'catalogue.pdf',
+  commercial: {name:'Brico & Déco',theme:'brico-deco',image:assets+'ambiance-catalogue.webp'},
   pages: ['Couverture','Luminaires et miroir','Suspensions et spots','Esprit nature','Luminaires et LED','Dos de couverture']
     .map((label, index)=>({label,image:assets+'page-'+(index+1)+'.webp'}))
 };
