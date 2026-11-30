@@ -264,9 +264,10 @@ function operationMenu(page, operation) {
 }
 function dossierMenu(page) {
   const role=ctx?.role || (kitSlot||reviewerSlot?'relecteur':slot?'magasin':'enseigne');
-  StudioNavigation.settings(ctx?.role==='enseigne'&&!ctx.state.op.closed?'#configurer':null,page==='configurer');
+  StudioNavigation.settings(role==='enseigne'?{network:'../#administration--magasins',
+    mechanics:ctx&&!ctx.state.op.closed?'#configurer':null,active:page==='configurer'?'mechanics':null}:{});
   if(role==='enseigne'){
-    const urls={pilotage:'../#accueil',preparation:'#informations',produits:'#produits',production:'#production',administration:'../#administration--magasins'};
+    const urls={pilotage:'../#accueil',preparation:'#informations',produits:'#produits',production:'#production'};
     const items=StudioNavigation.spaces(urls);
     if(ctx){
       for(const [index,[key,entries]] of sections.entries()){
@@ -334,7 +335,6 @@ function render() {
     dossierMenu('production');
     $('#main').innerHTML=kitReviewView(ctx.state,current().q);mountKit(ctx.state,api);
     $('#main .sectionhead').insertAdjacentHTML('beforeend',StudioNavigation.focusButton());
-    StudioNavigation.filters($('#main'));
     document.title='BAT digital · '+ctx.state.op.title;return;
   }
   const s = ctx.state,
@@ -357,7 +357,7 @@ function render() {
   if(atelier){
     if(ctx.role==='relecteur'){$('#bar').innerHTML='';$('#open-ai').hidden=true;$('#ai').hidden=true;}
     document.title=productionLabels[atelier.mode]+' · '+productionSupportName(atelier.s,atelier.x)+' · BigOne Studio';
-    $('#main').innerHTML=editor.html(atelier);editor.mounted(atelier);StudioNavigation.filters($('#main'));
+    $('#main').innerHTML=editor.html(atelier);editor.mounted(atelier);
     if(productDialog.open)productDialog.close();
     if(ctx.role!=='relecteur')chat.render();
     return;
@@ -387,7 +387,7 @@ function render() {
     page==='production'&&view==='remises'?['.inset','Filtrer les bordereaux']:null;
   const flowToggle=$('[data-flow-toggle]');
   if(flowToggle)flowToggle.setAttribute('aria-expanded',String(flowFiltersOpen));
-  StudioNavigation.filters($('#main'),search);
+  if(search)StudioNavigation.addSearch($('#main'),search);
   if(shop && s.config.productionPilot && q.get('vue')==='annee' && !shopLoaded)loadShopYear();
   chat.render();
   const record=shop?null:operationRecord();

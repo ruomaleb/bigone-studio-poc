@@ -29,7 +29,7 @@ module.exports=async function pilot(context,url) {
   try {
     await go('#participants');assert.equal(await p.locator('tbody tr').count(),6);
     assert.equal(await p.getByRole('button',{name:'Importer une révision'}).count(),0);
-    await p.getByLabel('Réglages de l’opération',{exact:true}).click();
+    await p.getByLabel('Administration',{exact:true}).click();
     await p.getByRole('link',{name:'Administration de la mécanique'}).click();
     await p.getByRole('button',{name:'Importer une révision'}).waitFor();
     const a=await invite('A');assert(await a.locator('#operation-settings').isHidden());await a.setViewportSize({width:390,height:844});
