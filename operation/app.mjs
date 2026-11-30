@@ -4,7 +4,8 @@ import {kitOptions} from '../server/kit.mjs?v=20261129.3';
 import {operationCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 import {isBricoDemo,versionLabel,versionOptions} from '../server/brico.mjs?v=20261129.3';
 import {shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261129.3';
-import {monitor} from './monitor.mjs?v=20261130.2';
+import {monitor} from './monitor.mjs?v=20261130.5';
+import {openCataloguePreview} from './catalogue-preview.mjs?v=20261130.5';
 import {editorController} from './editor.mjs?v=20261129.9';
 import {productionLabels,productionRoute} from './production-steps.mjs?v=20261129.7';
 import {countPdfPages} from './proof-file.mjs?v=20261129.5';
@@ -752,6 +753,8 @@ document.addEventListener('input',e=>{
   if(e.target.id==='wizard-filter')$('.wizard')?.contentWindow?.filterSteps?.(e.target.value);
 });
 document.addEventListener('click', async e => {
+  const preview=e.target.closest('[data-catalogue-preview]');
+  if (preview && ctx?.state) return openCataloguePreview($('#catalogue-preview'),ctx.state,preview);
   const toggle=e.target.closest('[data-flow-toggle]');
   if(toggle){
     flowFiltersOpen=!flowFiltersOpen;

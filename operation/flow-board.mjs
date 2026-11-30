@@ -1,4 +1,5 @@
 import {isDigitalCatalogue,cataloguePublication} from '../server/catalogue.mjs?v=20261129.9';
+import {cataloguePreviewButton} from './catalogue-preview.mjs?v=20261130.5';
 import {esc,route} from './views.mjs?v=20261129.9';
 import {eligible} from '../server/model.mjs?v=20261129.3';
 import {missingBonialUnit,displayVersions,versionLabel} from '../server/brico.mjs?v=20261129.9';
@@ -43,7 +44,7 @@ function entries(s,editions,p,catalogue){
     const territorial=catalogue?.support.id===x.id && editions.length>0;
     const publication=territorial?cataloguePublication(s,catalogue.source):null;
     const versions=territorial?[...new Set(editions.map(e=>e[2]))]:all.includes(x.scope)?[x.scope]:all;
-    records.push({name:'E-catalogue',label:x.name,versions,stage:publication?'Aperçu de recette':x.state||'En préparation',
+    records.push({name:'E-catalogue',supportId:x.id,label:x.name,versions,stage:publication?'Aperçu de recette':x.state||'En préparation',
       planned:publication?.planned||'',observed:publication?.observed||'',
       url:v=>territorial?route('flux',{...p,vue:'editions',assortiment:v}):route('production',{id:x.id})});
   }
@@ -66,7 +67,8 @@ function badge(record,version,duplicate,versionName){
   return '<a class="flow-badge" href="'+esc(record.url(version))+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+
     destinationMark(record.name)+'<span class="flow-reading">'+
     (duplicate?'<strong>'+esc(record.label)+'</strong>':'')+'<span class="flow-state tone-'+statusTone(record.stage)+'">'+esc(record.stage)+'</span>'+
-    (record.observed?'<time datetime="'+esc(record.observed)+'">'+french(record.observed)+'</time>':'')+'</span></a>';
+    (record.observed?'<time datetime="'+esc(record.observed)+'">'+french(record.observed)+'</time>':'')+'</span></a>'+
+    (record.supportId?cataloguePreviewButton(record.supportId,version):'');
 }
 export function flowBoard(s,q,editions,catalogue){
   const p=boardParams(q),records=entries(s,editions,p,catalogue),configured=displayVersions(s);
