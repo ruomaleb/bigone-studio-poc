@@ -90,7 +90,9 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
         await reference.getByRole('heading',{name:'Dossier clôturé de recette',exact:true}).waitFor();
         assert.deepEqual(await cards(reference),await cards(p));
         assert(await reference.getByText('Dossier clôturé',{exact:true}).isVisible());
-        assert(await reference.locator('#operation-settings').isHidden());
+        await reference.getByLabel('Administration',{exact:true}).click();
+        assert(await reference.getByRole('link',{name:'Administration du réseau',exact:true}).isVisible());
+        assert.equal(await reference.getByRole('link',{name:'Administration de la mécanique',exact:true}).count(),0);
         assert.equal(await reference.getByRole('button',{name:'Modifier',exact:true}).count(),0);
         records.delete(archivedId);
       } finally {
@@ -445,10 +447,12 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
     await checkWorkspaceStart(p);
     assert.equal(await p.locator('#content a[href="#configurer"]').count(),0);
     assert.equal(await p.locator('#rail-links a[href="#configurer"]').count(),0);
-    assert(await p.locator('#rail-links').getByRole('link',{name:'Administration',exact:true}).isVisible());
-    const settings=p.getByLabel('Réglages de l’opération',{exact:true});
+    assert.equal(await p.locator('#studio-rail a[href*="administration"],#studio-rail button[aria-label="Filtres"]').count(),0);
+    const settings=p.getByLabel('Administration',{exact:true});
     await p.setViewportSize({width:390,height:844});
-    await settings.click();await p.keyboard.press('Escape');assert(await settings.evaluate(el=>el===document.activeElement));
+    await settings.click();
+    assert(await p.getByRole('link',{name:'Administration du réseau',exact:true}).isVisible());
+    await p.keyboard.press('Escape');assert(await settings.evaluate(el=>el===document.activeElement));
     await settings.click();await p.getByRole('link',{name:'Administration de la mécanique'}).click();
     await p.getByRole('heading',{name:'Administration de la mécanique'}).waitFor();
     assert(p.url().includes('op=bd-2704-deco#configurer'));
@@ -831,8 +835,8 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
     await p.getByRole('link',{name:/^Brico-déco/}).click();
     await p.locator('.product-table').waitFor();
     assert.equal(await p.locator('.global-nav a[data-v=administration]').count(),0);
-    await p.getByLabel('Réglages de l’opération',{exact:true}).click();
-    assert((await p.locator('#operation-settings a').getAttribute('href')).includes('op=bd-2704-deco#configurer'));
+    await p.getByLabel('Administration',{exact:true}).click();
+    assert((await p.getByRole('link',{name:'Administration de la mécanique'}).getAttribute('href')).includes('op=bd-2704-deco#configurer'));
     await p.keyboard.press('Escape');
     assert(reads.some(r=>r.op==='eq.bd-2704-deco'));
     assert(!(await p.locator('#view').innerText()).includes('Produit témoin S49'));
@@ -857,8 +861,12 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
     await p.getByRole('button',{name:'Déployer le menu'}).click();
     assert.equal(await p.getByRole('button',{name:'Réduire le menu'}).getAttribute('aria-expanded'),'true');
     await p.keyboard.press('Escape');
-    await p.getByRole('button',{name:'Filtres',exact:true}).click();
-    assert(await p.locator('#view').evaluate(el=>el.contains(document.activeElement)));
+    assert.equal(await p.locator('#studio-rail').getByRole('button',{name:'Filtres',exact:true}).count(),0);
+    await p.setViewportSize({width:320,height:844});
+    await p.getByLabel('Administration',{exact:true}).click();
+    const adminPanel=await p.getByRole('link',{name:'Administration du réseau',exact:true}).boundingBox();
+    assert(adminPanel&&adminPanel.x>=0&&adminPanel.x+adminPanel.width<=320);
+    await p.keyboard.press('Escape');
     await p.getByLabel('Rechercher une opération').fill('Brico');
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await p.setViewportSize({width:1850,height:914});
