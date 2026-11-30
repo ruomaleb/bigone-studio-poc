@@ -7,7 +7,7 @@
 <title>BigOne Studio</title>
 <link rel="preload" as="font" type="font/otf" href="assets/fonts/gilmer-400.otf" crossorigin>
 <link rel="preload" as="font" type="font/otf" href="assets/fonts/diagramm-700.otf" crossorigin>
-<link rel="stylesheet" href="assets/studio.css?v=2026-11-30.2">
+<link rel="stylesheet" href="assets/studio.css?v=2026-11-30.3">
 <link rel="stylesheet" href="assets/product-sheet.css?v=9">
 </head>
 <body>
@@ -31,14 +31,14 @@
 <script src="assets/visuels.js?v=2026-11-28.2"></script>
 <script src="assets/product-sheet.js?v=8"></script>
 <script src="assets/studio-directory.js?v=20261130.2"></script>
-<script src="assets/studio-navigation.js?v=20261129.1"></script>
+<script src="assets/studio-navigation.js?v=20261130.3"></script>
 <script src="assets/studio-header.js?v=20261130.2"></script>
 <script src="assets/list-filters.js?v=20261128.6"></script>
 <script>
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PUBLIC=true;
-const VERSION='2026-11-30.2';
+const VERSION='2026-11-30.3';
 const STATUTS=[['amonter','À monter'],['maquette','BAT en préparation'],['bat','BAT prêt à relire'],['corrections','Corrections'],['valide','Approuvé'],['livre','Remis']];
 const CHECKS=[['donnees','Prix et libellés conformes aux données'],['mentions','Mentions légales présentes'],['logos','Logos et signature'],['charte','Charte graphique respectée'],['fiche','Conforme à la fiche technique'],['comparaison','PDF de comparaison relu'],['natifs','Fichiers natifs déposés']];
 const RAYONS=['Fruits et légumes','Boucherie','Poissonnerie','Crèmerie','Épicerie salée','Épicerie sucrée','Vins et alcools','Entretien','Décoration de Noël','Jouets','Fêtes','Bricolage','Mode','High Tech','Frais','Épicerie'];
@@ -842,7 +842,7 @@ function render(){
  const label=dir?directories[dir].label:r.v==='administration'?'Administration':'Pilotage';
  const trail=r.v==='accueil'?'':`<nav class="breadcrumb" aria-label="Fil d’Ariane"><a href="#accueil">Studio</a><span aria-hidden="true">›</span>${inOp?`<a href="${directoryLink(dir,needsOperation(dir)?scopedId:null)}">${label}</a>`:`<span>${label}</span>`}</nav>`;
  $('#view').innerHTML=trail+VUES[r.v](r.tab,r.context)+`<footer class="app-footer"><span><strong>BigOne Studio</strong> · Nanotera</span><span>Version ${VERSION}</span></footer>`;
- const urls={pilotage:'#accueil',preparation:scopedId?lien('preparation',scopedId,'cadrage'):directoryLink('operations'),produits:directoryLink('produits',scopedId),production:directoryLink('assets',scopedId),administration:'#administration--magasins'};
+ const urls={pilotage:'#accueil',preparation:scopedId?lien('preparation',scopedId,'cadrage'):directoryLink('operations'),produits:directoryLink('produits',scopedId),production:directoryLink('assets',scopedId)};
  const picker=dossier&&{
    title:dossier.nom,
    directory:directoryLink(dir),
@@ -860,11 +860,12 @@ function render(){
  }});
  StudioNavigation.draw(StudioNavigation.spaces(urls),active,picker);
  const canConfigure=dossier&&!dossier.cloture&&StudioDirectory.canOpen(dossier,ROLE);
- StudioNavigation.settings(canConfigure?dossierUrl(dossier,'configurer'):null);
+ StudioNavigation.settings({network:'#administration--magasins',mechanics:canConfigure?dossierUrl(dossier,'configurer'):null,
+   active:r.v==='administration'?'network':null});
  const contextual=$('#view .workspace-menu');
  if(contextual)$('#studio-rail .rail-context').append(contextual);
  const referenceFilter=r.v==='administration'&&({droits:['tbody tr','Filtrer les profils'],connexions:['.card .list > div','Filtrer les services']})[r.tab];
- StudioNavigation.filters($('#view'),referenceFilter);
+ if(referenceFilter)StudioNavigation.addSearch($('#view'),referenceFilter);
  const assistantParams=new URLSearchParams({destination:'informations',assistant:'1'});
  $('#catalog-assistant').href=dossier&&StudioDirectory.canOpen(dossier,ROLE)?StudioDirectory.target('operations',dossier,assistantParams,ROLE):'#contenus--operations?'+assistantParams;
  StudioHeader.profile({name:NOM,role:CODE?profilAcces():'Consultation',active:!!CODE,rights:'#administration--droits',

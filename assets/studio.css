@@ -611,12 +611,11 @@ body:has(#product-dialog[open]){overflow:hidden}
 }
 .dossier .studio-rail{--sticky-top:16px}
 .studio-rail nav#rail-links{display:grid;gap:4px}
-.studio-rail #rail-links a,.studio-rail .rail-toggle,.studio-rail .rail-filter{display:flex;align-items:center;gap:12px;border:0;border-radius:8px;min-height:44px;padding:10px 12px;width:100%;text-align:left;background:transparent;color:var(--ink);text-decoration:none;font:500 14px/1.4 Gilmer,OpGilmer,Arial,sans-serif}
-.studio-rail #rail-links a:hover,.studio-rail .rail-filter:hover,.studio-rail .rail-toggle:hover{background:#f7f8fa}
+.studio-rail #rail-links a,.studio-rail .rail-toggle{display:flex;align-items:center;gap:12px;border:0;border-radius:8px;min-height:44px;padding:10px 12px;width:100%;text-align:left;background:transparent;color:var(--ink);text-decoration:none;font:500 14px/1.4 Gilmer,OpGilmer,Arial,sans-serif}
+.studio-rail #rail-links a:hover,.studio-rail .rail-toggle:hover{background:#f7f8fa}
 .studio-rail #rail-links a[aria-current=page]{background:var(--soft);color:var(--violet-text);font-weight:700}
 .studio-rail svg{flex:none}
 .studio-rail .rail-toggle{display:none}
-.studio-rail .rail-filter{margin-top:8px;color:#4d5767}
 .studio-rail [hidden],.studio-focus .studio-rail,.studio-focus .mast,.studio-focus #ai{display:none!important}
 .studio-focus .studio-frame{grid-template-columns:minmax(0,1fr);padding:8px}
 .studio-focus .ed-desk{height:clamp(570px,calc(100dvh - 140px),1100px)}
@@ -638,8 +637,8 @@ body:has(#product-dialog[open]){overflow:hidden}
   .studio-frame{--rail-size:50px;--shell-top:16px;--shell-gap:10px;--shell-edge:8px}
   .studio-rail,.dossier .studio-rail{--sticky-top:8px;z-index:12;padding:4px 2px;border-radius:12px}
   .studio-rail .rail-toggle{display:flex;margin-bottom:6px}
-  .studio-rail:not(.expanded) :is(.rail-toggle,.rail-filter,#rail-links a){justify-content:center;padding:0;width:44px;min-height:44px}
-  .studio-rail:not(.expanded) :is(.rail-toggle,.rail-filter,#rail-links a)>span,.studio-rail:not(.expanded) .rail-context{display:none}
+  .studio-rail:not(.expanded) :is(.rail-toggle,#rail-links a){justify-content:center;padding:0;width:44px;min-height:44px}
+  .studio-rail:not(.expanded) :is(.rail-toggle,#rail-links a)>span,.studio-rail:not(.expanded) .rail-context{display:none}
   .studio-rail.expanded{width:min(255px,83vw);box-shadow:0 6px 18px #17203024;padding:10px}
   .studio-frame main,.studio-frame #main{max-width:100%}
   .studio-frame .catalog-sidebar:empty{display:none}
@@ -647,10 +646,10 @@ body:has(#product-dialog[open]){overflow:hidden}
 @media(max-width:620px){.studio-focus .ed-desk{height:auto}.studio-frame #view .catalog-sidebar .filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{.studio-frame{display:block}.studio-rail{display:none}}
 
-.studio-local-filter,.rail-lookup{display:grid;gap:4px;margin:12px 0}
-.studio-local-filter label,.rail-lookup{font-size:12px;font-weight:600;color:#374252}
-.studio-local-filter input,.rail-lookup input{display:block;width:min(100%,340px);margin-top:4px;border:1px solid #a9b2be;border-radius:6px;padding:9px;background:white;color:#172030}
-.studio-local-filter [role=status]{font-size:13px}.rail-lookup{margin-inline:5px}
+.studio-local-filter{display:grid;gap:4px;margin:12px 0}
+.studio-local-filter label{font-size:12px;font-weight:600;color:#374252}
+.studio-local-filter input{display:block;width:min(100%,340px);margin-top:4px;border:1px solid #a9b2be;border-radius:6px;padding:9px;background:white;color:#172030}
+.studio-local-filter [role=status]{font-size:13px}
 .studio-frame [hidden]{display:none!important}
 .wizard-filter{display:grid;gap:4px;width:min(100%,320px);margin-bottom:10px;font-size:13px;font-weight:600}
 .rail-operation{margin:0 0 10px;padding:0;border:0;background:transparent}
@@ -672,8 +671,6 @@ body:has(#product-dialog[open]){overflow:hidden}
 .studio-rail #rail-links .navpage[aria-current=page]{background:transparent;color:var(--violet-text);font-weight:700}
 @container studio (max-width:900px){.studio-rail:not(.expanded) :is(.rail-group,.rail-children,.rail-operation){display:none}}
 
-.rail-matches{display:grid;gap:5px;font-size:12px}
-.rail-matches a{padding:5px 8px}
 
 .operation-settings{position:relative;flex:none;z-index:6;color:var(--ink)}
 .operation-settings summary{margin:0;padding:0;width:44px;height:44px;display:grid;place-items:center;list-style:none;border-radius:7px;cursor:pointer;color:var(--muted)}
@@ -681,7 +678,7 @@ body:has(#product-dialog[open]){overflow:hidden}
 .operation-settings summary:hover,.operation-settings[open] summary,.operation-settings:has([aria-current=page]) summary{background:var(--soft);color:var(--violet-text)}
 .operation-settings>div{position:absolute;inset:calc(100% + 5px) 0 auto auto;width:max-content;max-width:calc(100vw - 24px);padding:5px;background:white;border:1px solid var(--line);border-radius:9px;box-shadow:0 5px 18px #18203016}
 .operation-settings a{display:block;border-radius:5px;padding:10px 14px;text-decoration:none;color:var(--ink);font-size:14px}
-.operation-settings a:hover,.operation-settings a:focus-visible{background:var(--soft)}
+.operation-settings a[aria-current=page],.operation-settings a:hover,.operation-settings a:focus-visible{background:var(--soft)}
 
 /* Assistant, notifications et compte utilisent le même bandeau dans les deux espaces. */
 .studio-header.app-header,.dossier .studio-header.mast{gap:20px}
@@ -766,6 +763,7 @@ body:has(#product-dialog[open]){overflow:hidden}
   .studio-header-actions .header-assistant{width:44px;height:44px;padding:0}
   .header-assistant span{display:none}
   .header-notifications .header-panel{right:-46px}
+  .operation-settings>div{right:-138px}
   .header-organization{flex:1 1 170px;padding-right:0;border:0;max-width:190px}
   .header-organization summary{gap:5px;padding-inline:4px}
   .header-organization summary .header-organization-mark{width:27px;height:27px}
@@ -776,6 +774,7 @@ body:has(#product-dialog[open]){overflow:hidden}
 @container studio (max-width:350px){
   .studio-header-actions :is(.header-icon,.header-assistant,.operation-settings summary){width:40px}
   .header-notifications .header-panel{right:-42px}
+  .operation-settings>div{right:-126px}
 }
 
 /* Pilotage des flux dans le périmètre du dossier ouvert. */
