@@ -3,6 +3,7 @@
 Prototype Nanotera : Pilotage, Préparation, Production et Administration.
 
 - Application : https://ruomaleb.github.io/bigone-studio-poc/
+- Version **2026-11-30.6**. Feuilletage du PDF sur toute la largeur de l’aperçu.
 - Version **2026-11-30.5**. Depuis Mes flux, l’aperçu E-catalogue présente les offres par rayon et permet de feuilleter le PDF de référence. Brico-déco utilise sa charte commerciale.
 - Version **2026-11-30.4**. Les menus déroulants reprennent les contrôles arrondis et les listes de choix de BigOne Media.
 - Version **2026-11-30.3**. Le menu Administration se trouve dans l’en-tête. Les filtres restent accessibles dans leur écran.
