@@ -938,6 +938,7 @@ body:has(#catalogue-preview[open]){overflow:hidden}
 .catalogue-families button[aria-pressed="true"]{background:var(--catalogue-blue);color:white;font-weight:700}
 .catalogue-families button[aria-pressed="false"]:hover,.catalogue-view button[aria-pressed="false"]:hover{background:#e9f0ff}
 .catalogue-content{min-width:0}
+.catalogue-families[hidden]+.catalogue-content{grid-column:1/-1}
 .catalogue-view{display:flex;width:fit-content;max-width:100%;margin:0 0 13px;padding:3px;gap:4px;background:white;border:1px solid #dce7f8;border-radius:9px}
 .catalogue-view button{min-height:32px}
 .catalogue-view button[aria-pressed="true"]{background:var(--catalogue-sky);font-weight:700}
