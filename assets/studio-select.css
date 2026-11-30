@@ -1,0 +1,84 @@
+/* Sélecteurs Studio, partagés avec le parcours Participants intégré. */
+@media screen {
+  select:not([multiple]):not([size]:not([size="1"])) {
+    min-block-size:40px;
+    padding-inline:14px;
+    border:1px solid #dce3ed;
+    border-radius:999px;
+    background:#fff;
+    color:var(--ink,#111721);
+    font-weight:400;
+  }
+
+  select:not([multiple]):not([size]:not([size="1"])):enabled {cursor:pointer}
+  select:not([multiple]):not([size]:not([size="1"])):enabled:hover {border-color:#aebbd0}
+  select:not([multiple]):not([size]:not([size="1"])):focus-visible {
+    border-color:var(--accent,#033fe2);
+    outline:2px solid var(--accent,#033fe2);
+    outline-offset:2px;
+  }
+  select:not([multiple]):not([size]:not([size="1"])):disabled {background:#f4f6fa;color:#626571}
+}
+
+@supports (appearance:base-select) {
+  @media screen {
+    select:not([multiple]):not([size]:not([size="1"])) {
+      appearance:base-select;
+      align-items:center;
+      gap:12px;
+      padding-block:5px;
+      white-space:nowrap;
+      text-overflow:ellipsis;
+    }
+
+    select:not([multiple]):not([size]:not([size="1"]))::picker(select) {
+      appearance:base-select;
+      margin-block:7px;
+      min-inline-size:min(anchor-size(width),calc(100vw - 24px));
+      max-inline-size:calc(100vw - 24px);
+      max-block-size:min(19rem,46dvh);
+      padding:4px;
+      overflow:auto;
+      overscroll-behavior:contain;
+      border:1px solid #dce3ed;
+      border-radius:8px;
+      background:#fff;
+      box-shadow:0 5px 16px #17263812;
+      color:var(--ink,#111721);
+      font:400 14px/1.4 var(--body,G),Arial,sans-serif;
+    }
+
+    select:not([multiple]):not([size]:not([size="1"]))::picker-icon {
+      content:'';
+      flex:none;
+      inline-size:8px;
+      block-size:8px;
+      margin:-4px 2px 0 auto;
+      border:solid currentColor;
+      border-width:0 1.4px 1.4px 0;
+      transform:rotate(45deg);
+    }
+
+    select:not([multiple]):not([size]:not([size="1"])):open {border-color:var(--accent,#033fe2)}
+    select:not([multiple]):not([size]:not([size="1"])):open::picker-icon {transform:rotate(225deg);margin-block-start:4px}
+
+    select:not([multiple]):not([size]:not([size="1"])) option {
+      align-items:center;
+      gap:10px;
+      min-block-size:44px;
+      padding:8px 11px;
+      border-radius:5px;
+      white-space:normal;
+      overflow-wrap:anywhere;
+    }
+
+    select:not([multiple]):not([size]:not([size="1"])) option:checked {background:#f1f4fd;color:#153997;font-weight:600}
+    select:not([multiple]):not([size]:not([size="1"])) option:is(:hover,:focus-visible):enabled {background:#eaf0fc}
+    select:not([multiple]):not([size]:not([size="1"])) option:focus-visible {outline:2px solid #033fe2;outline-offset:-2px}
+    select:not([multiple]):not([size]:not([size="1"])) option::checkmark {order:1;margin-inline-start:auto;color:#033fe2}
+  }
+}
+
+@media screen and (max-width:640px) {
+  select:not([multiple]):not([size]:not([size="1"])) {min-block-size:44px}
+}
