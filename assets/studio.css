@@ -684,6 +684,13 @@ body:has(#product-dialog[open]){overflow:hidden}
 .operation-settings a:hover,.operation-settings a:focus-visible{background:var(--soft)}
 
 /* Assistant, notifications et compte utilisent le même bandeau dans les deux espaces. */
+.studio-header.app-header,.dossier .studio-header.mast{gap:20px}
+.studio-header :is(.brand,.op-brand){font:700 22px/1 var(--display);flex:none;white-space:nowrap}
+.studio-header :is(.brand,.op-brand) img{border-radius:5px}
+.studio-header :is(.global-nav,#bar){gap:6px;flex:1 1 auto;min-width:0}
+.studio-header :is(.global-nav,#bar) a{position:relative;align-self:stretch;display:flex;align-items:center;justify-content:center;
+  color:var(--ink);padding:0 10px;border:0;font-weight:600;white-space:nowrap}
+.studio-header :is(.global-nav,#bar) a[aria-current=page]::after{content:'';position:absolute;inset:auto 10px 12px;height:3px;background:var(--ink)}
 .studio-header-actions{display:flex;align-items:center;gap:8px;margin-left:auto;flex:none}
 .studio-header-actions .header-assistant{display:inline-flex;justify-content:center;align-items:center;gap:7px;min-height:36px;padding:0 12px;
   background:white;border:1px solid var(--accent);border-radius:5px;color:var(--accent);font:600 13px/1.3 Gilmer,Arial,sans-serif;text-decoration:none;white-space:nowrap}
@@ -719,28 +726,63 @@ body:has(#product-dialog[open]){overflow:hidden}
 .header-account-actions [data-header-action=signout]{color:#9c2b3e}
 .header-panel :is(a,button):hover{background:var(--soft)}
 .header-panel :is(a,button):focus-visible{outline-offset:-3px}
+.header-organization{flex:0 1 205px;min-width:0;border-right:1px solid var(--line);padding-right:14px}
+.header-organization summary,.header-organization-option{display:flex;align-items:center;gap:10px;min-height:42px;width:100%;
+  margin:0;padding:3px 7px;border:0;border-radius:6px;background:transparent;color:var(--ink);text-align:left;list-style:none;cursor:pointer}
+.header-organization summary::-webkit-details-marker{display:none}
+.header-organization summary:hover,.header-organization[open] summary{background:var(--soft)}
+.header-organization-mark{display:grid;place-items:center;width:34px;height:34px;flex:none;overflow:hidden;
+  border-radius:50%;background:#eeebf8;color:#5437a6;font-size:13px;font-weight:700}
+.header-organization-mark img{width:100%;height:100%;object-fit:contain}
+.header-organization-mark svg{width:18px;height:18px}
+.header-organization-copy{flex:1;min-width:0;line-height:1.3}
+.header-organization-copy :is(strong,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.header-organization-copy strong{font-size:13px}
+.header-organization-copy small{margin-top:3px;font-size:11px;font-weight:500;color:#535d73}
+.header-organization :is(summary,.header-organization-option)>svg{width:15px;height:15px;flex:none}
+.header-organization[open] summary>svg{transform:rotate(180deg)}
+.header-organization .header-panel{inset-inline:auto;left:0;width:min(295px,calc(100vw - 65px));}
+.header-organization-search{display:flex;align-items:center;gap:8px;margin:8px;padding:0 10px;
+  min-height:40px;border:1px solid var(--line);border-radius:6px}
+.header-organization-search:focus-within{outline:2px solid var(--accent)}
+.header-organization-search svg{width:17px;height:17px;flex:none}
+.studio-header .header-organization-search input,.dossier .studio-header .header-organization-search input[type=search]{border:0;padding:0;outline:0;min-width:0;width:100%;font-size:13px;background:transparent}
+.header-organization-list{padding:4px 7px 7px;max-height:min(58dvh,360px);overflow:auto;overscroll-behavior:contain}
+.header-organization-option{min-height:49px;padding:6px 7px}
+.header-panel .header-organization-option[aria-current=true]{background:var(--ink);color:#fff}
+.header-organization-option[aria-current=true] small{color:#e5e7f4}
+.header-organization-overview{border-top:1px solid var(--line);margin-top:5px;padding-top:4px}
 .dossier .mast{position:sticky;top:0;z-index:20}
 .dossier #ai{z-index:25}
 .dossier #work{scroll-padding-top:84px}
 .dossier .studio-rail{--sticky-top:88px}
 @container studio (max-width:900px){
+  .studio-header.app-header,.dossier .studio-header.mast{gap:12px}
   .dossier .studio-rail{--sticky-top:72px}
 }
-@container studio (max-width:420px){
+@container studio (max-width:540px){
   .app:has(.studio-frame) .app-header,.dossier .mast{gap:8px;padding-inline:10px}
   .studio-header-actions{gap:2px}
   .studio-header-actions .header-assistant{width:44px;height:44px;padding:0}
   .header-assistant span{display:none}
   .header-notifications .header-panel{right:-46px}
+  .header-organization{flex:1 1 170px;padding-right:0;border:0;max-width:190px}
+  .header-organization summary{gap:5px;padding-inline:4px}
+  .header-organization summary .header-organization-mark{width:27px;height:27px}
+}
+@container studio (max-width:400px){
+  .studio-header:has(.header-organization:not([hidden])) :is(.brand,.op-brand)>span,.header-organization summary small{display:none}
+}
+@container studio (max-width:350px){
+  .studio-header-actions :is(.header-icon,.header-assistant,.operation-settings summary){width:40px}
+  .header-notifications .header-panel{right:-42px}
 }
 
 /* Pilotage des flux dans le périmètre du dossier ouvert. */
-.flow-board {min-width:0;margin:0 0 20px}
-.dossier .board-heading {margin-bottom:16px}
-.dossier .board-heading h2 {font-size:24px}
+.flow-board {min-width:0}
 .board-filters {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px}
 .flow-board .board-query,.flow-board .board-select select,.flow-board .board-date,.flow-board .board-apply {
-  display:inline-flex;align-items:center;gap:7px;height:40px;border:1px solid #dce3ed;border-radius:22px;background:#fff;color:#172034;font-size:13px;
+  display:inline-flex;align-items:center;gap:7px;height:40px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:13px;
 }
 .flow-board .board-query {flex:1 1 175px;max-width:280px;padding:0 13px}
 .board-options {display:contents}.board-toggle {display:none}
@@ -751,9 +793,9 @@ body:has(#product-dialog[open]){overflow:hidden}
 .flow-board .board-date {padding:0 10px;gap:6px}
 .flow-board .board-date span {color:#495569}
 .flow-board .board-date input[type=date] {width:109px;font-size:12px}
-.flow-board .board-apply {padding:0 15px;font-weight:700;color:#fff;background:#171c25;border-color:#171c25}
+.flow-board .board-apply {padding:0 15px;color:#fff;background:#10141b;border-color:#10141b}
 .board-reset {font-size:13px;padding:5px}
-.flow-scroll {max-width:100%;overflow:auto;border:1px solid #dce3ed;border-radius:14px;background:white}
+.flow-scroll {max-width:100%;overflow:auto;border:1px solid var(--line);border-radius:8px;background:white}
 .dossier .flow-scroll table {width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 .dossier .flow-scroll thead th {background:#f7f8fb;color:#404b5c;padding:12px 14px;white-space:nowrap;font-size:12px}
 .dossier .flow-scroll th a {color:inherit;text-decoration:none}
@@ -789,11 +831,11 @@ body:has(#product-dialog[open]){overflow:hidden}
 .flow-reading time {color:#586579;font-size:11px}
 .flow-off,.flow-muted {color:#677182}
 .flow-off .flow-symbol {background:#f0f2f5;color:#8290a1}
-.flow-empty {background:#fff;border:1px solid #dce3ed;border-radius:12px;padding:22px}
+.flow-empty {background:var(--soft);border-radius:8px;padding:16px}
 .flow-empty p {margin:0 0 6px}
-@media (max-width:700px) {
+@container studio (max-width:700px) {
   .flow-board .board-query {max-width:none;flex:1 1 125px}
-  .flow-board .board-toggle {display:inline-flex;align-items:center;height:44px;padding:0 12px;border:1px solid #dce3ed;background:white;color:#273146;border-radius:22px}
+  .flow-board .board-toggle {display:inline-flex;align-items:center;height:44px;padding:0 12px;border:1px solid var(--line);background:white;color:var(--ink);border-radius:6px}
   .board-toggle[aria-expanded=false]+.board-options {display:none}
   .board-toggle[aria-expanded=true]+.board-options {display:flex;flex-wrap:wrap;gap:8px;flex-basis:100%}
   .flow-board .board-date,.flow-board .board-select select,.flow-board .board-apply {height:44px}
@@ -801,7 +843,8 @@ body:has(#product-dialog[open]){overflow:hidden}
   .dossier .flow-scroll table,.flow-scroll tbody {display:block}
   .flow-scroll thead {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
   .flow-scroll thead:focus-within {position:static;width:auto;height:auto;clip-path:none;display:block;overflow:auto}
-  .flow-scroll tbody tr {display:grid;grid-template-columns:auto minmax(0,1fr);margin-bottom:10px;padding:12px;border:1px solid #dce3ed;border-radius:12px;background:white}
+  .flow-scroll tbody tr {display:grid;grid-template-columns:auto minmax(0,1fr);margin-bottom:10px;padding:12px;border:1px solid var(--line);border-radius:8px;background:white}
+  .flow-scroll tbody tr:last-child {margin-bottom:0}
   .dossier .flow-scroll tbody td,.dossier .flow-scroll tbody th {padding:5px 4px;border:none}
   .flow-scroll .assortment {min-width:0}
   .flow-scroll td[data-label] {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}

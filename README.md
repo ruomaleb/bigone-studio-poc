@@ -3,6 +3,7 @@
 Prototype Nanotera : Pilotage, Préparation, Production et Administration.
 
 - Application : https://ruomaleb.github.io/bigone-studio-poc/
+- Version **2026-11-30.2**. Le sélecteur d’organisation filtre les opérations disponibles. Mes flux reprend la présentation des autres pages de dossier, avec sa matrice par version et destination.
 - Version **2026-11-30.1**. Le bandeau donne accès à l’assistant, aux notifications à traiter et au compte Studio depuis le pilotage et les dossiers. Les notifications ouvrent les écrans concernés.
 - Version **2026-11-29.9**. Shopfully regroupe les affectations et les flux associés aux deux anciennes entrées.
 - Version **2026-11-29.8**. La matrice conserve les colonnes de la typologie même sans produit affecté et présente les destinations Flux promo. Depuis une page du catalogue, les produits placés peuvent être déclinés en affiches A1 dans l’éditeur de production.
