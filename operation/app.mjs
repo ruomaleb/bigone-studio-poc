@@ -8,7 +8,7 @@ import {monitor} from './monitor.mjs?v=20261129.9';
 import {editorController} from './editor.mjs?v=20261129.9';
 import {productionLabels,productionRoute} from './production-steps.mjs?v=20261129.7';
 import {countPdfPages} from './proof-file.mjs?v=20261129.5';
-import {nextRound,pdfLimit,posterOffers} from '../server/edition.mjs?v=20261129.9';
+import {nextRound,pdfLimit,pdfProofs,posterOffers} from '../server/edition.mjs?v=20261129.9';
 import {axes, matches, targetPlan, participantsOf, projectCatalog} from '../server/targeting.mjs';
 import {
   blank,
@@ -276,8 +276,43 @@ function dossierMenu(page) {
   }
   if(role!=='enseigne')$('.op-brand').removeAttribute('href');
 }
+function dossierHeader(){
+  const {code,role,name}=StudioHeader.getAccess();
+  const limited=Boolean(slot||reviewerSlot||kitSlot);
+  const state=ctx?.state;
+  const accountRole=slot?'Magasin':limited?'Relecteur':role?StudioHeader.roleLabel(role):
+    ctx?.workspace.startsWith('shared:')?'Responsable':archive?'Archives':ctx?'Démonstration':'Consultation';
+  StudioHeader.profile({name:slot?state?.stores[0]?.name:limited?null:name,role:accountRole,active:!!code,
+    rights:limited?null:'../#administration--droits',onAccess:limited?null:showDossierAccess,
+    onSignOut:!limited&&(code||shared&&ctx)?()=>{StudioHeader.forgetAccess();location.assign('../#accueil');}:null});
+  if(limited){StudioHeader.alerts(null);return;}
+  if(!state){StudioHeader.alerts([],'Dossier d’opération','Ouvrez le dossier pour consulter ses notifications.');return;}
+  const alerts=[];
+  if(!state.op.closed){
+    const date=new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Paris'}).format(new Date());
+    for(const task of state.tasks.filter(t=>!t.done&&t.due&&t.due<date).sort((a,b)=>a.due.localeCompare(b.due))){
+      const support=state.supports.find(x=>x.id===task.support);
+      alerts.push({label:'Jalon en retard',detail:[support?.name,task.name,task.due.split('-').reverse().join('/')].filter(Boolean).join(' · '),
+        href:route('informations',{jalons:'1',etat:'ouvert',support:support?.id}),urgent:true});
+    }
+    for(const flow of state.flows.filter(f=>f.review||f.stage==='À corriger')){
+      alerts.push({label:'Flux à vérifier',detail:flow.name,href:route('flux',{id:flow.id}),urgent:true});
+    }
+    for(const support of state.supports.filter(x=>x.state==='En revue'||x.state==='En corrections'||x.review)){
+      const proofs=pdfProofs(support);
+      const label=support.state==='En revue'&&!support.review?'BAT à relire':'Support à revoir';
+      alerts.push({label,detail:productionSupportName(state,support),
+        href:proofs.length?productionRoute(support,'bat'):route('production',{id:support.id})});
+    }
+    const waiting=state.engagementsOpened?filterStores(state,'attente').length:0;
+    if(waiting)alerts.push({label:waiting===1?'1 engagement en attente':waiting+' engagements en attente',
+      detail:'Participants de l’opération',href:route('participants',{filtre:'attente'})});
+  }
+  StudioHeader.alerts(alerts,state.op.title);
+}
 function render() {
   if (!ctx) return;
+  dossierHeader();
   if(ctx.role==='relecteur-kit'){
     $('#bar').innerHTML='';$('#ai').hidden=true;$('#open-ai').hidden=true;
     dossierMenu('production');
@@ -989,7 +1024,7 @@ async function updateReview(){
     const info=await api('/revision');
     if(info.revision>ctx.revision){
       const fresh=await api('/read');
-      if(editor.canRefresh() && fresh.revision>ctx.revision){ctx=fresh;editor.redraw();}
+      if(editor.canRefresh() && fresh.revision>ctx.revision){ctx=fresh;editor.redraw();dossierHeader();}
     }
   }catch{}finally{checkingReview=false;}
 }
@@ -1017,7 +1052,9 @@ function login() {
     const b = e.submitter;
     b.disabled = true;
     try {
-      await start(new FormData(e.target).get('code') || readStore('bos-code'))
+      const supplied=new FormData(e.target).get('code')?.trim();
+      if(supplied)await start(supplied,await StudioDirectory.checkAccess(supplied));
+      else await start(readStore('bos-code'));
     } catch (x) {
       if (!$('#login input[name=code]')) e.target.insertAdjacentHTML('afterbegin', field('code', 'Code Responsable', '', 'password',
         'required autocomplete="off"'));
@@ -1027,19 +1064,33 @@ function login() {
     }
   }
 }
-async function start(code) {
-  key = key || newKey();
-  writeStore(sessionKey, key);
-  await api('/session', {
-    operation: opId,
-    ...(archive?{archive:true}:{}),
-    ...(pilotRequest?{scenario:'production'}:{}),
-    ...(code ? {
-      code
-    } : {})
+function showDossierAccess(){
+  const {code,role}=StudioHeader.getAccess();
+  StudioHeader.openAccess(code?StudioHeader.roleLabel(role):null,async supplied=>{
+    const access=await StudioDirectory.checkAccess(supplied);
+    if(shared&&access.role!=='responsable')throw Object.assign(Error('Ce dossier partagé requiert un accès Responsable Studio.'),{status:403});
+    return async()=>{
+      if(shared)await start(supplied,access);
+      else {StudioHeader.rememberAccess(supplied,access);dossierHeader();}
+      notify('Accès activé · '+StudioHeader.roleLabel(access.role));
+    };
   });
-  ctx = await api('/read');
-  ready()
+}
+async function start(code,access) {
+  const previous=key;
+  key = access?newKey():key||newKey();
+  try{
+    await api('/session',{
+      operation:opId,
+      ...(archive?{archive:true}:{}),
+      ...(pilotRequest?{scenario:'production'}:{}),
+      ...(code?{code}:{})
+    });
+    ctx=await api('/read');
+  }catch(error){key=previous;throw error;}
+  if(access)StudioHeader.rememberAccess(code,access);
+  writeStore(sessionKey,key);
+  ready();
 }
 
 function ready() {
@@ -1050,6 +1101,7 @@ function ready() {
 async function init() {
   try {
     $('#open-ai').disabled = true;
+    dossierHeader();
     if(!opId){
       const raw=location.hash.slice(1),page=raw.split('?')[0];
       location.replace(operationDirectory(Object.hasOwn(names,page)?raw:'informations').href);
@@ -1090,4 +1142,9 @@ async function init() {
       '</section>'
   }
 }
+window.addEventListener('storage',event=>{
+  if(slot||reviewerSlot||kitSlot)return;
+  if(shared&&event.key===sessionKey&&event.oldValue===key&&!event.newValue){location.assign('../#accueil');return;}
+  if(event.key==='bos-code'||event.key==='bos-role'||event.key==='bos-nom')dossierHeader();
+});
 init();

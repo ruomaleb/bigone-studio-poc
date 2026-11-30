@@ -13,7 +13,7 @@ const js=html.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/init\(\);\s*$/,'
 const node={addEventListener(){},querySelector(){return node},focus(){},setAttribute(){},removeAttribute(){}};
 const document={querySelector(){return node},querySelectorAll(){return []},addEventListener(){},title:''};
 const location={hash:'#accueil'};
-const context=vm.createContext({document,location,window:{addEventListener(){},history:{replaceState(_state,_title,hash){location.hash=hash}}},localStorage:{getItem(){return null}},console,setTimeout,clearTimeout,URL,URLSearchParams,Date});
+const context=vm.createContext({document,location,window:{addEventListener(){},history:{replaceState(_state,_title,hash){location.hash=hash}}},localStorage:{getItem(){return null}},StudioHeader:{getAccess:()=>({})},console,setTimeout,clearTimeout,URL,URLSearchParams,Date});
 vm.runInContext(fs.readFileSync(path.join(root,'assets/list-filters.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(path.join(root,'assets/visuels.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(path.join(root,'assets/studio-directory.js'),'utf8'),context);
@@ -24,8 +24,9 @@ run(`S.operations.push({id:'qa-design',nom:'Opération <test> & prix',reseau:'R�
 assert.equal(run("banner()"),'');
 assert.equal(run("src('demo')"),'');
 assert.ok(run("src('public')").includes('Relevé public'));
-assert.equal(html.match(/data-act="code"/g)?.length,1);
-assert.ok(html.includes('aria-controls="acces-dialog"'));
+const header=fs.readFileSync(path.join(root,'assets/studio-header.js'),'utf8');
+assert.ok(html.includes('assets/studio-header.js')&&html.includes('studio-header-actions'));
+assert.ok(header.includes('aria-controls="acces-dialog"'));
 assert.ok(!run("vAdministration('droits')").includes('prototype'));
 for(const tab of ['cadrage','offres','magasins','dispositif','calendrier']){
   location.hash='#preparation--qa-design--'+tab;
