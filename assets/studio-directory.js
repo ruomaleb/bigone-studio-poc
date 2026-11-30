@@ -10,6 +10,23 @@ const StudioDirectory = (() => {
   }
 
   const suivi = operation => operation.suivi ?? operation.source !== 'public';
+  const organizationKey = 'bos-organisation';
+  const defaultOrganization = 'Réseau à préciser';
+  const organizationName = operation => (operation.reseau || ((operation.enseignes||[]).some(e=>/(^|\s)U(\s|$)/.test(e))?'Magasins U':operation.enseignes?.[0]) || defaultOrganization).trim() || defaultOrganization;
+  const organizationId = value => String(value??'').trim().normalize('NFC').toLocaleLowerCase('fr');
+  function organizations(operations) {
+    const names=new Map();
+    for(const operation of operations){
+      const name=organizationName(operation);
+      const id=organizationId(name);
+      if(!names.has(id))names.set(id,name);
+    }
+    return [...names.values()].sort((a,b)=>a.localeCompare(b,'fr'));
+  }
+  function selectedOrganization(){try{return localStorage.getItem(organizationKey)||'';}catch{return '';}}
+  function selectOrganization(name){
+    try{if(name)localStorage.setItem(organizationKey,name);else localStorage.removeItem(organizationKey);}catch{}
+  }
 
   const examples = {'bd-2704-deco':{production:true}, 'u-2649-pbs':{legacyStorage:true}};
   const example = id => Object.hasOwn(examples,id)?examples[id]:null;
@@ -49,5 +66,6 @@ const StudioDirectory = (() => {
     return '#contenus--'+kind+'?'+query;
   }
 
-  return {SB,HD,readDocs,suivi,target,example,canOpen,legacyInvitationOperation,checkAccess};
+  return {SB,HD,readDocs,suivi,target,example,canOpen,legacyInvitationOperation,checkAccess,
+    organizationKey, organizationName, organizationId, organizations, selectedOrganization, selectOrganization};
 })();

@@ -95,13 +95,13 @@ export function flowBoard(s,q,editions,catalogue){
   rows.sort((a,b)=>String(order(a.version)).localeCompare(String(order(b.version)),'fr',{numeric:true})*(sort.startsWith('-')?-1:1));
   const sortable=(key,title)=>'<th scope="col"'+(sort.replace(/^-/,'')===key?' aria-sort="'+(sort.startsWith('-')?'descending':'ascending')+'"':'')+'><a href="'+esc(route('flux',{...p,tri:sort===key?'-'+key:key}))+'">'+title+' <span aria-hidden="true">'+(sort===key?'↑':sort==='-'+key?'↓':'↕')+'</span></a></th>';
   const activeFilters=Object.keys(p).filter(k=>!['tri','recherche'].includes(k)).length;
-  const filters='<form id="flow-filters" class="board-filters" role="search"><label class="board-query">'+svg('search')+'<input type="search" name="recherche" aria-label="Rechercher dans les flux" placeholder="Rechercher…" value="'+esc(p.recherche)+'"></label>'+
+  const filters='<form id="flow-filters" class="filters board-filters" role="search"><label class="board-query">'+svg('search')+'<input type="search" name="recherche" aria-label="Rechercher dans les flux" placeholder="Rechercher…" value="'+esc(p.recherche)+'"></label>'+
     '<button type="button" class="board-toggle" data-flow-toggle aria-expanded="false" aria-controls="board-options">Filtres'+(activeFilters?' ('+activeFilters+')':'')+'</button><div id="board-options" class="board-options">'+
     filterSelect('destination','Destination',names.map(v=>[v,v]),p.destination,'Tous les flux')+
     filterSelect('version','Version',versions.map(v=>[v.id,v.id==='sans-version'?v.name:versionLabel(s,v.id)]),p.version,'Versions')+
     filterSelect('statut','État du flux',states.map(v=>[v,v]),p.statut,'États')+
     filterDate('validite','Validité',p.validite)+filterDate('publication','Publication prévue',p.publication)+'</div>'+
-    '<button type="submit" class="board-apply">Filtrer</button>'+(Object.keys(p).length?'<a href="#flux" class="board-reset">Réinitialiser</a>':'')+'</form>';
+    '<button type="submit" class="act primary board-apply">Filtrer</button>'+(Object.keys(p).length?'<a href="#flux" class="act quiet board-reset">Réinitialiser</a>':'')+'</form>';
   const head='<thead><tr>'+sortable('version','Version')+sortable('nom','Assortiment')+'<th scope="col">Validité</th><th scope="col">Publication prévue</th>'+
     columns.map(name=>{
       const label=partnerMarks.has(name)?destinationMark(name)+esc(name):esc(name);
@@ -115,7 +115,7 @@ export function flowBoard(s,q,editions,catalogue){
       (v.count!==null?'<small>'+v.count+' offre'+(v.count===1?'':'s')+'</small>':'')+'</td><td data-label="Validité"><span class="flow-period"><span>'+french(s.op.start)+'</span><span>'+french(s.op.end)+'</span></span></td><td data-label="Publication prévue">'+(planned.length?planned.map(french).join('<br>'):'—')+'</td>'+
       columns.map((name,i)=>'<td data-label="'+esc(name)+'" class="flow-cell">'+(matching[i].length?matching[i].map(c=>badge(c,v.id,matching[i].length>1,versionLabel(s,v.id))).join(''):!cells[i].length?'<span class="flow-off">'+destinationMark(name)+'Non prévu</span>':'<span class="flow-muted">Hors filtre</span>')+'</td>').join('')+'</tr>';
   }).join('');
-  return '<section class="flow-board" aria-labelledby="flow-title"><div class="board-heading"><h2 id="flow-title">Mes flux</h2></div>'+filters+
+  return '<section class="sheet flow-board" aria-labelledby="flow-title"><div class="hrow sectionhead"><h2 id="flow-title">Mes flux</h2></div>'+filters+
     (!records.length?'<div class="flow-empty"><p>Aucun flux configuré pour cette opération.</p><a href="#supports">Ouvrir les supports en préparation</a></div>':
       rows.length?'<div class="flow-scroll" tabindex="0" role="region" aria-label="Flux par version et destination"><table>'+head+'<tbody>'+body+'</tbody></table></div>':
       '<div class="flow-empty" role="status"><p>Aucun flux pour ces critères.</p><a href="#flux">Effacer les filtres</a></div>')+'</section>';
