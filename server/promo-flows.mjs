@@ -1,5 +1,5 @@
 import {isDigitalCatalogue,sourceCatalogue} from './catalogue.mjs?v=20261129.9';
-import {promoTypology} from './support-typologies.mjs?v=20261129.9';
+import {promoTypology} from './support-typologies.mjs?v=20261214.3';
 
 const destinations = {
   bigone:'BigOne',

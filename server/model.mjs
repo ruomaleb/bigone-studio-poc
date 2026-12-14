@@ -1,5 +1,5 @@
 import {refreshPosters} from './poster-sync.mjs?v=20261214.1';
-import {isSupportTypology,promoTypology} from './support-typologies.mjs?v=20261129.9';
+import {isSupportTypology,promoTypology} from './support-typologies.mjs?v=20261214.3';
 import {flowLabel,promoColumns,promoDestinationKey,promoProducts,promoSelection,savePromoSelection} from './promo-flows.mjs?v=20261129.9';
 import {storeKits,changeKit,kitOptions,kitColumns,setKitSelection} from './kit.mjs?v=20261214.1';
 import {checkComposition, editLayout, submitBrief, annotate, preserveProof, pdfProofs, briefOutdated, canDerivePosters, posterOffers, posterLayout} from './edition.mjs?v=20261214.1';

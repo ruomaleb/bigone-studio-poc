@@ -1,4 +1,4 @@
-import {esc,euros,link,route} from './views.mjs?v=20261214.2';
+import {esc,euros,link,route} from './views.mjs?v=20261214.3';
 import {briefOutdated,nextRound,pdfProofs,commercialVersions,compositionBlocker} from '../server/edition.mjs?v=20261214.1';
 import {productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 

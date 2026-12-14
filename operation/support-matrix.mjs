@@ -2,9 +2,9 @@ import {kitColumns} from '../server/kit.mjs?v=20261214.1';
 import {mutate,supportAllowsProduct} from '../server/model.mjs?v=20261214.1';
 import {posterOffers} from '../server/edition.mjs?v=20261214.1';
 import {productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
-import {matrixTypologies,promoTypology,supportTypology} from '../server/support-typologies.mjs?v=20261129.9';
+import {matrixTypologies,promoTypology,supportTypology} from '../server/support-typologies.mjs?v=20261214.3';
 import {promoColumns} from '../server/promo-flows.mjs?v=20261129.9';
-import {btn,card,esc,link,route,supportTypeFilters,viewFilter} from './views.mjs?v=20261214.2';
+import {btn,card,esc,link,route,supportTypeFilters,viewFilter} from './views.mjs?v=20261214.3';
 
 const normalize = value => value.toLocaleLowerCase('fr').normalize('NFD').replace(/\p{M}/gu,'');
 const keyOf = (support,product) => JSON.stringify([support,product]);
