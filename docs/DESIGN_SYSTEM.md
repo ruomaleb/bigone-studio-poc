@@ -1,6 +1,6 @@
 # BigOne Studio — référence visuelle
 
-16 novembre 2026. Refonte de l'interface 2026-11-15.2, sans changement du modèle de données.
+Références du 16 novembre et parcours mis à jour le 14 décembre 2026 pour la version 2026-12-14.4.
 
 ## Sources relues
 
@@ -37,24 +37,19 @@ Le violet de texte présente un contraste de 5,97:1 sur blanc et 5,33:1 sur viol
 
 ## Architecture
 
-- **Pilotage** présente un accueil unique. Le planning est dans un bloc replié par défaut, dépliable sur place, avant la liste des opérations. Les onglets Vue d’ensemble / Plan de commerce ont été retirés. `#pilotage` ouvre ce même accueil avec le bloc déplié, puis normalise l’adresse en `#accueil`.
+Le menu latéral est le seul emplacement des quatre espaces. Le bandeau conserve le logo Studio, l’organisation, les réglages, l’assistant, les notifications et le compte. Sur petit écran, le menu se réduit aux icônes et se déplie à la demande.
 
-Cette correction reprend la précision explicite d’Arnaud du 16 novembre 2026. Les fichiers HTML de conception retrouvés ne montrent pas ce bloc ; ils ne permettent donc pas, à eux seuls, d’affirmer une correspondance exhaustive avec sa maquette de référence. Le planning reste ouvert ou fermé selon le choix de l’utilisateur pendant les actualisations et la navigation ; un chargement neuf de l’accueil le replie.
-- **Préparation** conserve Cadrage, Offres, Magasins, Dispositif, Calendrier. L'opération devient le titre principal ; le panneau de contexte reprend réseau, dates, responsable et volumes.
-- **Production** conserve listes, colonnes, filtres, créations, contrôles, révisions, paquet Media, bilan et journal. Le retour à Préparation conserve le même identifiant d'opération.
-- **Administration** est accessible par la roue dentée de l’en-tête. Le menu regroupe les référentiels réseau et les réglages de la mécanique de l’opération ouverte. Les magasins, familles et modèles de jalons sont lus depuis les référentiels existants. Les droits et connexions sont explicités sans simuler une gestion d'équipes ou une synchronisation inexistantes.
+| Espace | Fonction |
+| --- | --- |
+| Pilotage | Le plan d’action commerciale donne accès aux opérations ouvertes. Le planning est replié à l’ouverture. Le lien `#pilotage` l’ouvre sur le même écran. Les actions prioritaires et le journal ont leurs propres volets. |
+| Préparation | Informations et jalons, participants et engagements, supports à préparer. |
+| Produits | Références, prix, versions éligibles et affectations. Le tableau croise les produits en lignes et les supports en colonnes. |
+| Production | Supports et BAT, composition, relecture, version validée et flux. |
 
-Les offres occupent toute la largeur pour les tableaux. Les autres onglets de préparation utilisent le panneau latéral. Sur mobile, le panneau passe après le contenu, les tableaux larges défilent dans leur conteneur et la liste de production devient verticale.
+## Règles de continuité
 
-Les traitements d'écriture, authentification, validation, import, versionnage, snapshots et paquet Media ne sont pas remplacés. Les anomalies fonctionnelles de l'audit du 15 novembre ne sont pas annoncées comme corrigées. Les cinq pistes exploratoires renseignent le langage visuel ; elles ne constituent pas cinq nouveaux modes métier. Aucune modification de base ni connexion externe n'a été réalisée.
-
-
-## Référence DSP du 25 novembre 2026
-
-Le Dashboard et l’écran Opérations de BigOne Media servent de référence aux titres, boutons, filtres et états de navigation. Studio utilise les fichiers Diagramm et Gilmer embarqués. Les composants nécessaires à la production du PAC conservent leur comportement métier.
-
-## Panneaux de travail du 26 novembre 2026
-
-La barre horizontale donne accès aux espaces Studio. Le menu de gauche reprend le principe observé dans le Dashboard et la liste Opérations de BigOne Media. Il contient les raccourcis de pilotage ou les rubriques du dossier. Sur petit écran, les rubriques du dossier passent sous son titre. Les panneaux blancs se détachent du fond gris bleuté. La sélection est violette, les pictogrammes de section associent violet et cobalt et les actions principales restent sombres. Les trois illustrations de l’accueil représentent des familles de contenus. Les fichiers des opérations sont identifiés par leur nom et leur révision.
-
-Dans Mes flux, la matrice affiche le logo BigOne existant pour l’E-catalogue et les icônes d’application de [Bonial](https://apps.apple.com/fr/app/bonial-promos-catalogues/id468624567) et [Tiendeo](https://apps.apple.com/fr/app/tiendeo-offres-et-catalogues/id489822377). Le nom de la destination et le statut du flux restent lisibles indépendamment de l’icône.
+- La liste des opérations garde le même ordre de colonnes dans le pilotage et les sélecteurs. La dernière colonne indique la phase, l’état du dossier ou la portée selon l’écran. La recherche reste visible. Le bouton de filtres indique le nombre de critères ou de tris actifs.
+- Le sélecteur au-dessus du menu change d’opération dans la rubrique en cours. Les liens de démonstration restent distincts des dossiers partagés. Le parcours de production de Brico-déco conserve le paramètre `parcours=production` d’un écran à l’autre.
+- Une fiche de magasin, de support ou de BAT remplace sa liste et offre un retour filtré. La fiche produit s’ouvre en dialogue. La matrice et l’atelier disposent d’un mode plein écran dont on sort avec Échap.
+- La présence commerciale sur un support et le placement graphique sur une page restent indépendants. La matrice garde son adresse historique `#supports?vue=matrice`. La composition, les commentaires et la validation restent dans Production.
+- L’administration reste sous la roue dentée et dépend des droits. Les anciennes URL du dossier et le mode classique conservent leurs fonctions. Les référentiels en consultation et les aperçus de recette sont signalés comme tels.

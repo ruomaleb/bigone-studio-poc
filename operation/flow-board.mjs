@@ -1,12 +1,12 @@
 import {isDigitalCatalogue,cataloguePublication} from '../server/catalogue.mjs?v=20261129.9';
-import {cataloguePreviewButton} from './catalogue-preview.mjs?v=20261214.3';
-import {esc,route} from './views.mjs?v=20261214.3';
+import {cataloguePreviewButton} from './catalogue-preview.mjs?v=20261214.4';
+import {esc,route} from './views.mjs?v=20261214.4';
 import {eligible} from '../server/model.mjs?v=20261214.1';
 import {missingBonialUnit,displayVersions,versionLabel} from '../server/brico.mjs?v=20261129.9';
 import {flowDestination,flowLabel,promoDestinationKey} from '../server/promo-flows.mjs?v=20261129.9';
 
 const icons={
-  export:'<path d="M13 3H5v18h14V9zM13 3v6h6M8 15h8m-3-3 3 3-3 3"/>',
+  open:'<path d="m9 6 6 6-6 6"/>',
   search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>'
 };
 const svg=key=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icons[key]+'</svg>';
@@ -27,8 +27,7 @@ const partnerMarks=new Map([
 ]);
 function destinationMark(name) {
   const asset=partnerMarks.get(name);
-  return asset ? '<span class="flow-symbol flow-partner" aria-hidden="true"><img src="'+asset+'" alt="" width="30" height="30"></span>' :
-    '<span class="flow-symbol symbol-export">'+svg('export')+'</span>';
+  return asset ? '<span class="flow-partner" aria-hidden="true"><img src="'+asset+'" alt="" width="24" height="24"></span>' : '';
 }
 function filterSelect(key,label,options,value,all){
   return '<label class="board-select"><span class="visually-hidden">'+label+'</span><select name="'+key+'" aria-label="'+label+'"><option value="">'+all+'</option>'+
@@ -53,7 +52,9 @@ function entries(s,editions,p,catalogue){
     records.push({name:flowDestination(f.name),label:flowLabel(f.name),versions:[all.includes(f.v)?f.v:'sans-version'],
       stage:missing||f.review?'À vérifier':f.stage||'À contrôler',
       reason:missing?'Unité de vente de '+missing.name+' à renseigner':f.review?'Offre modifiée depuis la remise':'',
-      observed:day(f.delivered||f.generated||f.checked),url:()=>route('flux',{...p,id:f.id})});
+      observed:day(f.delivered||f.generated||f.checked),
+      observedLabel:f.delivered?(f.stage==='Déposé en recette'?'Déposé le':'Remis le'):f.generated?'Généré le':'Contrôlé le',
+      url:()=>route('flux',{...p,id:f.id})});
   }
   return records;
 }
@@ -65,9 +66,11 @@ function statusTone(stage){
 function badge(record,version,duplicate,versionName){
   const label=[record.label,versionName,record.stage,record.reason].filter(Boolean).join(' · ');
   return '<a class="flow-badge" href="'+esc(record.url(version))+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+
-    destinationMark(record.name)+'<span class="flow-reading">'+
-    (duplicate?'<strong>'+esc(record.label)+'</strong>':'')+'<span class="flow-state tone-'+statusTone(record.stage)+'">'+esc(record.stage)+'</span>'+
-    (record.observed?'<time datetime="'+esc(record.observed)+'">'+french(record.observed)+'</time>':'')+'</span></a>'+
+    (duplicate?'<strong>'+esc(record.label)+'</strong>':'')+
+    '<span class="flow-state tone-'+statusTone(record.stage)+'">'+esc(record.stage)+svg('open')+'</span>'+
+    (record.reason?'<span class="flow-reason">'+esc(record.reason)+'</span>':'')+
+    (record.planned?'<time datetime="'+esc(record.planned)+'">Prévu le '+french(record.planned)+'</time>':'')+
+    (record.observed?'<time datetime="'+esc(record.observed)+'">'+(record.observedLabel||'Suivi du')+' '+french(record.observed)+'</time>':'')+'</a>'+
     (record.supportId?cataloguePreviewButton(record.supportId,version):'');
 }
 export function flowBoard(s,q,editions,catalogue){
@@ -97,27 +100,30 @@ export function flowBoard(s,q,editions,catalogue){
   rows.sort((a,b)=>String(order(a.version)).localeCompare(String(order(b.version)),'fr',{numeric:true})*(sort.startsWith('-')?-1:1));
   const sortable=(key,title)=>'<th scope="col"'+(sort.replace(/^-/,'')===key?' aria-sort="'+(sort.startsWith('-')?'descending':'ascending')+'"':'')+'><a href="'+esc(route('flux',{...p,tri:sort===key?'-'+key:key}))+'">'+title+' <span aria-hidden="true">'+(sort===key?'↑':sort==='-'+key?'↓':'↕')+'</span></a></th>';
   const activeFilters=Object.keys(p).filter(k=>!['tri','recherche'].includes(k)).length;
-  const filters='<form id="flow-filters" class="filters board-filters" role="search"><label class="board-query">'+svg('search')+'<input type="search" name="recherche" aria-label="Rechercher dans les flux" placeholder="Rechercher…" value="'+esc(p.recherche)+'"></label>'+
+  const filters='<form id="flow-filters" class="filters board-filters" role="search"><div class="board-search"><label class="board-query">'+svg('search')+
+    '<input type="search" name="recherche" aria-label="Rechercher dans les flux" placeholder="Rechercher" value="'+esc(p.recherche)+'"></label>'+
+    '<button type="submit" class="act board-apply" aria-label="Rechercher">'+svg('search')+'<span>Rechercher</span></button></div>'+
     '<button type="button" class="board-toggle" data-flow-toggle aria-expanded="false" aria-controls="board-options">Filtres'+(activeFilters?' ('+activeFilters+')':'')+'</button><div id="board-options" class="board-options">'+
     filterSelect('destination','Destination',names.map(v=>[v,v]),p.destination,'Tous les flux')+
-    filterSelect('version','Version',versions.map(v=>[v.id,v.id==='sans-version'?v.name:versionLabel(s,v.id)]),p.version,'Versions')+
-    filterSelect('statut','État du flux',states.map(v=>[v,v]),p.statut,'États')+
-    filterDate('validite','Validité',p.validite)+filterDate('publication','Publication prévue',p.publication)+'</div>'+
-    '<button type="submit" class="act primary board-apply">Filtrer</button>'+(Object.keys(p).length?'<a href="#flux" class="act quiet board-reset">Réinitialiser</a>':'')+'</form>';
-  const head='<thead><tr>'+sortable('version','Version')+sortable('nom','Assortiment')+'<th scope="col">Validité</th><th scope="col">Publication prévue</th>'+
+    filterSelect('version','Version',versions.map(v=>[v.id,v.id==='sans-version'?v.name:versionLabel(s,v.id)]),p.version,'Toutes les versions')+
+    filterSelect('statut','État du flux',states.map(v=>[v,v]),p.statut,'Tous les états')+
+    '<div class="board-dates">'+filterDate('validite','Validité',p.validite)+filterDate('publication','Publication prévue',p.publication)+'</div></div>'+
+    (Object.keys(p).length?'<a href="#flux" class="quiet board-reset">Réinitialiser</a>':'')+'</form>';
+  const head='<thead><tr>'+sortable('version','Version')+sortable('nom','Assortiment')+
     columns.map(name=>{
-      const label=partnerMarks.has(name)?destinationMark(name)+esc(name):esc(name);
+      const label=destinationMark(name)+esc(name);
       const target=name==='E-catalogue'&&editions.length>0;
       return '<th scope="col" class="flow-head">'+(target?'<a class="flow-destination" href="'+esc(route('flux',{...p,vue:'editions'}))+
         '" title="Toutes les éditions E-catalogue">'+label+'</a>':'<span class="flow-destination">'+label+'</span>')+'</th>';
     }).join('')+'</tr></thead>';
   const body=rows.map(({version:v,cells,matching})=>{
-    const planned=[...new Set(matching.flat().map(c=>c.planned).filter(Boolean))].sort();
-    return '<tr><th scope="row"><span class="version-code">'+esc(v.id==='sans-version'?'—':versionLabel(s,v.id))+'</span></th><td class="assortment"><strong>'+esc(v.desc||v.name)+'</strong>'+
-      (v.count!==null?'<small>'+v.count+' offre'+(v.count===1?'':'s')+'</small>':'')+'</td><td data-label="Validité"><span class="flow-period"><span>'+french(s.op.start)+'</span><span>'+french(s.op.end)+'</span></span></td><td data-label="Publication prévue">'+(planned.length?planned.map(french).join('<br>'):'—')+'</td>'+
-      columns.map((name,i)=>'<td data-label="'+esc(name)+'" class="flow-cell">'+(matching[i].length?matching[i].map(c=>badge(c,v.id,matching[i].length>1,versionLabel(s,v.id))).join(''):!cells[i].length?'<span class="flow-off">'+destinationMark(name)+'Non prévu</span>':'<span class="flow-muted">Hors filtre</span>')+'</td>').join('')+'</tr>';
+    return '<tr><th scope="row"><span class="version-code">'+esc(v.id==='sans-version'?'À affecter':versionLabel(s,v.id))+'</span>'+
+      (v.count!==null?'<small>'+v.count+' offre'+(v.count===1?'':'s')+'</small>':'')+'</th><td class="assortment">'+esc(v.desc||v.name)+'</td>'+
+      columns.map((name,i)=>'<td data-label="'+esc(name)+'" class="flow-cell">'+(matching[i].length?matching[i].map(c=>badge(c,v.id,matching[i].length>1,versionLabel(s,v.id))).join(''):!cells[i].length?'<span class="flow-off">Non prévu</span>':'<span class="flow-muted">Hors filtre</span>')+'</td>').join('')+'</tr>';
   }).join('');
-  return '<section class="sheet flow-board" aria-labelledby="flow-title"><div class="hrow sectionhead"><h2 id="flow-title">Mes flux</h2></div>'+filters+
+  const matrix=route('supports',{vue:'matrice',typologie:'flux-promo'});
+  return '<section class="sheet flow-board" aria-labelledby="flow-title"><div class="hrow sectionhead"><h2 id="flow-title">Mes flux</h2>'+
+    '<a class="act" href="'+esc(matrix)+'">'+(s.op.closed?'Voir les affectations':'Affecter les produits')+'</a></div>'+filters+
     (!records.length?'<div class="flow-empty"><p>Aucun flux configuré pour cette opération.</p><a href="#supports">Ouvrir les supports en préparation</a></div>':
       rows.length?'<div class="flow-scroll" tabindex="0" role="region" aria-label="Flux par version et destination"><table>'+head+'<tbody>'+body+'</tbody></table></div>':
       '<div class="flow-empty" role="status"><p>Aucun flux pour ces critères.</p><a href="#flux">Effacer les filtres</a></div>')+'</section>';

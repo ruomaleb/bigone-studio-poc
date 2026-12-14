@@ -7,7 +7,7 @@
 <title>BigOne Studio</title>
 <link rel="preload" as="font" type="font/otf" href="assets/fonts/gilmer-400.otf" crossorigin>
 <link rel="preload" as="font" type="font/otf" href="assets/fonts/diagramm-700.otf" crossorigin>
-<link rel="stylesheet" href="assets/studio.css?v=2026-12-14.3">
+<link rel="stylesheet" href="assets/studio.css?v=2026-12-14.4">
 <link rel="stylesheet" href="assets/product-sheet.css?v=9">
 </head>
 <body>
@@ -15,7 +15,6 @@
 <div class="app">
   <header class="app-header studio-header">
     <a class="brand" href="#accueil" aria-label="BigOne Studio — vue d’ensemble"><img src="assets/bigone-logo.png" alt="BigOne" width="36" height="36"><span>Studio</span></a>
-    <nav class="global-nav" aria-label="Espaces Studio"><a href="#accueil" data-v="pilotage"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Pilotage</span></a><a href="#contenus--operations" data-v="preparation"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="8" cy="7" r="3" fill="white"/><circle cx="16" cy="17" r="3" fill="white"/></svg><span>Préparation</span></a><a href="#contenus--produits" data-v="produits"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h9l9 9-8 8-10-10Z"/><circle cx="8" cy="9" r="1.4"/></svg><span>Produits</span></a><a href="#contenus--assets" data-v="production"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg><span>Production</span></a></nav>
     <div class="studio-header-actions">
       <details class="operation-settings" id="operation-settings" hidden></details>
       <a class="header-assistant" id="catalog-assistant" href="#contenus--operations?destination=informations&amp;assistant=1" aria-label="Assistant"></a>
@@ -31,14 +30,14 @@
 <script src="assets/visuels.js?v=2026-11-28.2"></script>
 <script src="assets/product-sheet.js?v=8"></script>
 <script src="assets/studio-directory.js?v=20261130.2"></script>
-<script src="assets/studio-navigation.js?v=20261130.3"></script>
-<script src="assets/studio-header.js?v=20261130.2"></script>
-<script src="assets/list-filters.js?v=20261128.6"></script>
+<script src="assets/studio-navigation.js?v=20261214.4"></script>
+<script src="assets/studio-header.js?v=20261214.4"></script>
+<script src="assets/list-filters.js?v=20261214.4"></script>
 <script>
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PUBLIC=true;
-const VERSION='2026-12-14.3';
+const VERSION='2026-12-14.4';
 const STATUTS=[['amonter','À monter'],['maquette','BAT en préparation'],['bat','BAT prêt à relire'],['corrections','Corrections'],['valide','Approuvé'],['livre','Remis']];
 const CHECKS=[['donnees','Prix et libellés conformes aux données'],['mentions','Mentions légales présentes'],['logos','Logos et signature'],['charte','Charte graphique respectée'],['fiche','Conforme à la fiche technique'],['comparaison','PDF de comparaison relu'],['natifs','Fichiers natifs déposés']];
 const RAYONS=['Fruits et légumes','Boucherie','Poissonnerie','Crèmerie','Épicerie salée','Épicerie sucrée','Vins et alcools','Entretien','Décoration de Noël','Jouets','Fêtes','Bricolage','Mode','High Tech','Frais','Épicerie'];
@@ -312,16 +311,22 @@ function iconBadge(name){return `<span class="icon-badge">${uiIcon(name)}</span>
 function workspace(nav,body,heading=''){
   return `<div class="workspace-grid${heading?' with-heading':''}">${heading?`<div class="workspace-heading">${heading}</div>`:''}${nav}<div class="workspace-main">${body}</div></div>`;
 }
-function homeMenu(){
-  const selected=suiviOpen?'pac-suivi':planningOpen?'planning':'home-top';
-  const items=[['home','home-top','Vue d’ensemble'],['calendar','planning','Planning'],['priorities','pac-suivi','Actions prioritaires'],['activity','pac-activity','Activité récente']];
-  return `<nav class="workspace-menu home-menu" aria-label="Navigation du pilotage"><p>Pilotage du PAC</p>${items.map(([icon,id,label])=>`<button type="button" data-jump="${id}" aria-controls="${id}"${selected===id?' aria-current="location"':''}>${uiIcon(icon)}${label}</button>`).join('')}</nav>`;
+function homeMenu(showBrico){
+  const shortcuts=[['priorities','pac-suivi','Actions prioritaires'],['activity','pac-activity','Activité récente']];
+  const demo=showBrico?`<section class="demo-links" aria-label="Démonstration Brico-déco">
+    <img src="assets/brico-deco/ambiance-catalogue.webp" alt="">
+    <strong>Démo Brico-déco</strong>
+    <a href="operation/?op=bd-2704-deco&amp;parcours=production#production">Production et BAT ${uiIcon('chevron')}</a>
+    <a href="operation/?op=bd-2704-deco&amp;assistant=1#informations">Essai avec assistant ${uiIcon('chevron')}</a></section>`:'';
+  return `<nav class="workspace-menu home-menu" aria-label="Raccourcis du pilotage">
+    <p>Suivi</p>${shortcuts.map(([icon,id,label])=>`<button type="button" data-jump="${id}" aria-controls="${id}">${uiIcon(icon)}${label}</button>`).join('')}
+    <a href="#contenus--assets?destination=flux&amp;${ROLE==='responsable'?'mode=partage':'parcours=production'}">${uiIcon('list')}Mes flux</a>${demo}</nav>`;
 }
 
 function enTete(o,actif){
   const icons={cadrage:'brief',offres:'produits',dispositif:'supports',magasins:'stores',calendrier:'calendar',production:'assets'};
   const links=TABS.map(([k,label])=>[lien('preparation',o.id,k),label,k]);
-  links.push([lien('production',o.id),'Assets et BAT','production']);
+  links.push([lien('production',o.id),'Supports et BAT','production']);
   return `<nav class="workspace-menu dossier-tabs" aria-label="Rubriques de l’opération"><p>Dans cette opération</p>${links.map(([h,label,k])=>`<a href="${esc(h)}"${k===actif?' aria-current="page"':''}>${uiIcon(icons[k])}${label}</a>`).join('')}</nav>`;
 }
 function operationHeading(o){return `<div class="hd"><div><h1>${esc(o.nom)}</h1><p class="sub">${esc(resOp(o))} · ${periode(o)}${o.cloture?' · Dossier clôturé':''}</p></div></div>`}
@@ -343,14 +348,14 @@ function priorityPanel(todo){
 const directories={
   operations:{label:'Préparation',nav:'preparation',hint:'Opérations, briefs et supports',item:'Opérations'},
   supports:{label:'Préparation',nav:'preparation',item:'Supports à préparer'},
-  produits:{label:'Contenus produits',nav:'produits',hint:'Références, prix et offres',item:'Produits'},
-  assets:{label:'Production des assets',nav:'production',hint:'Fichiers, versions et BAT',item:'Assets et BAT'}
+  produits:{label:'Produits',nav:'produits',hint:'Références, prix et offres',item:'Produits'},
+  assets:{label:'Production',nav:'production',hint:'Fichiers, versions et BAT',item:'Supports et BAT'}
 };
 const directoryLink=(key,op)=>'#contenus--'+key+(op?'?'+new URLSearchParams({op}):'');
 const needsOperation=kind=>['produits','assets','supports'].includes(kind);
 const innerLink=(op,tab,id)=>lien('preparation',op,tab)+'--'+encodeURIComponent(id);
 const normalized=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
-const operationTerms=o=>[o.nom,o.id,resOp(o),...(o.enseignes||[]),o.brief?.client,o.brief?.responsable].filter(Boolean).join(' ');
+const operationTerms=o=>[o.nom,o.code,o.id,resOp(o),...(o.enseignes||[]),o.brief?.client,o.brief?.responsable].filter(Boolean).join(' ');
 function matchesOperation(o,query){return normalized(operationTerms(o)).includes(normalized(query.trim()))}
 function fileName(value){
   if(!value)return '';
@@ -425,12 +430,39 @@ function rowsBlock(rows,kind,limit=24,cards=false){
   const rest=rows.slice(limit);
   return renderRows(rows.slice(0,limit))+(rest.length?`<details class="more-results"><summary>Afficher les ${rest.length} autres résultats</summary>${renderRows(rest)}</details>`:'');
 }
+function operationTable(rows,lastColumn='Phase',limit=24) {
+  const operationRow=({o,href,phase:stage,code=o.code})=>{
+    const period=[o.debut,o.fin].map(d=>d?fd(d)+' '+d.slice(0,4):'').filter(Boolean).join(' – ');
+    return `<a class="pac-operation" href="${esc(href)}">
+      <span class="pac-name"><strong>${esc(o.nom)}</strong>${code&&code!==o.nom?`<small>${esc(code)}</small>`:''}</span>
+      <span class="pac-network">${esc(resOp(o))}</span>
+      <span class="pac-dates">${esc(period||'À préciser')}</span>
+      <span class="pac-stage">${esc(stage||'—')}</span>${uiIcon('chevron')}
+    </a>`;
+  };
+  const rest=rows.slice(limit);
+  const more=rest.length?`<details class="more-results"><summary>${rest.length===1?'Une autre opération':rest.length+' autres opérations'}</summary>${rest.map(operationRow).join('')}</details>`:'';
+  return `<div class="pac-operations">
+    <div class="pac-labels" aria-hidden="true"><span>Opération</span><span>Réseau</span><span>Période commerciale</span><span>${esc(lastColumn)}</span></div>
+    ${rows.slice(0,limit).map(operationRow).join('')}${more}</div>`;
+}
+function listTools(id,search,list){
+  const badge=list.filtered?`<span class="count">${list.filtered}</span>`:'';
+  return `<div class="list-tools">${search}
+    <details class="filter-options" id="${id}"><summary>${uiIcon('filter')}<span>Filtres et tri</span>${badge}</summary>${list.toolbar}</details>
+  </div>`;
+}
+function operationListHeading(title,optionsId,search,list){
+  return `<div class="pac-heading"><div class="result-heading"><h2>${esc(title)}</h2><span class="count" role="status">${list.visible.length}</span></div>
+    ${listTools(optionsId,search,list)}</div>`;
+}
 function operationResults(){
   const query=operationQuery.trim();
   const rows=contentItems('operations').filter(r=>query||!r.o.cloture);
-  const list=filterList(rows,['reseau','periode'],['debut','debutDesc','nom','nomDesc'],{searchKey:'q',query,matches:(r,q)=>matchesOperation(r.o,q)});
-  return list.toolbar+`<div class="result-heading">${iconBadge('operations')}<h2>${query?'Opérations':'Opérations ouvertes'}</h2><span class="count">${list.visible.length}</span></div>`+
-    (rowsBlock(list.visible,'operations',5)||vide(list.changed?'Aucune opération avec ces critères.':'Aucun dossier ouvert.'));
+  const list=filterList(rows,['reseau','periode','phase'],['prochaines','debut','debutDesc','nom','nomDesc'],{searchKey:'q',query,matches:(r,q)=>matchesOperation(r.o,q)});
+  const search=`<label class="home-search" for="operation-query">${uiIcon('search')}<span class="visually-hidden">Rechercher dans Studio</span><input id="operation-query" type="search" placeholder="Nom, code ou enseigne" value="${esc(operationQuery)}"></label>`;
+  return operationListHeading(query?'Opérations':'Opérations ouvertes','pac-options',search,list)+
+    (list.visible.length?operationTable(list.visible,'Phase',8):vide(list.changed?'Aucune opération avec ces critères.':'Aucun dossier ouvert.'));
 }
 let preferredProductView='cartes';
 try{if(localStorage.getItem('bos-produits-vue')==='liste')preferredProductView='liste'}catch{}
@@ -458,6 +490,7 @@ function productTable(rows){
 function directoryResults(kind,operation,list,mode){
   const rows=list.visible,o=opById(operation);
   const opLink=o&&suivi(o)?`<a class="directory-operation" href="${esc(kind==='assets'?lien('production',o.id):lien('preparation',o.id,kind==='produits'?'offres':'dispositif'))}">${kind==='assets'?'Production de l’opération':kind==='produits'?'Gérer les produits de l’opération':'Gérer les supports de l’opération'} →</a>`:'';
+  if(rows.length&&kind==='operations')return operationTable(rows);
   if(rows.length)return opLink+ `<p class="result-count" role="status">${rows.length} résultat${rows.length>1?'s':''}</p>${kind==='produits'&&mode==='liste'?productTable(rows):rowsBlock(rows,kind,24,kind==='produits'||kind==='assets')}`;
   if(list.changed)return opLink+'<p role="status">Aucun résultat avec ces filtres.</p>';
   const texts={operations:'Aucune opération suivie.',supports:'Aucun support préparé.',produits:'Aucun produit dans cette opération.',assets:'Aucun support ouvert en production pour cette opération.'};
@@ -473,18 +506,21 @@ function choiceTarget(kind,o){
   return StudioDirectory.target(kind,o,q,ROLE);
 }
 function operationChooser(kind,unavailable=false){
-  const query=filterParams().get('choix')||'',d=directories[kind],flux=filterParams().get('destination')?.split('?')[0]==='flux';
-  const assistant=filterParams().get('assistant')==='1';
+  const params=filterParams(),query=params.get('choix')||'',destination=params.get('destination');
+  const flux=destination?.split('?')[0]==='flux';
+  const assistant=params.get('assistant')==='1';
+  const heading=flux?'Mes flux':destination==='supports?vue=matrice'?'Affectations':assistant?'Assistant Studio':directories[kind].label;
   const rows=sorted().filter(o=>suivi(o)&&(!flux||!o.cloture||ROLE==='responsable')&&(!assistant||StudioDirectory.canOpen(o,ROLE))).map(o=>({o,name:o.nom,reseau:resOp(o),portee:o.portee||'',debut:o.debut||'',etat:o.cloture?'Clôturé':'Ouvert'}))
     .sort((a,b)=>Number(!!a.o.cloture)-Number(!!b.o.cloture)||compareFrench.compare(a.name,b.name));
   const list=filterList(rows,flux?['reseau','portee']:['reseau','etat'],flux?['nom','debut','debutDesc','nomDesc']:['dossier','nom','nomDesc'],{prefix:'choix-',query,searchKey:'choix',matches:(row,term)=>matchesOperation(row.o,term)});
-  const ops=list.visible.map(row=>row.o);
-  const flowRows=flux&&ops.length?`<div class="scroll"><table><thead><tr><th scope="col">Code</th><th scope="col">Opération</th><th scope="col">Enseigne</th><th scope="col">Validité</th><th scope="col">Portée</th></tr></thead><tbody>${ops.map(o=>`<tr><td>${esc(o.code||o.id)}</td><td><a href="${esc(choiceTarget(kind,o))}">${esc(o.nom)}</a></td><td>${esc(resOp(o))}</td><td>${esc(periode(o))}</td><td>${esc(o.portee||'—')}</td></tr>`).join('')}</tbody></table></div>`:'';
-  return `<div class="icon-heading scope-heading">${iconBadge(kind)}<h1>${flux?'Mes flux':d.label}</h1></div>${banner()}<section class="card operation-choice" aria-labelledby="choice-title">
-    <h2 id="choice-title">Choisir une opération</h2>${unavailable&&status==='ok'?'<p role="status">L’opération demandée est indisponible. Sélectionnez un autre dossier.</p>':''}
-    <label class="home-search" for="scope-query">${uiIcon('search')}<span class="visually-hidden">Rechercher une opération</span><input id="scope-query" type="search" data-facet="choix" value="${esc(query)}" placeholder="Rechercher par nom, code ou enseigne"></label>
-    ${list.toolbar}${list.count}<div class="operation-choices">${flowRows||ops.map(o=>contentRow({o,name:o.nom,meta:[resOp(o),periode(o),o.cloture?'Clôturée':''],href:choiceTarget(kind,o)},'operations')).join('')||
-    (status==='ok'?vide(list.changed?'Aucune opération ne correspond à votre recherche.':'Aucune opération disponible.'):'')}</div></section>`;
+  const choices=list.visible.map(({o,etat,portee})=>({o,phase:flux?portee:etat,code:flux?o.code||o.id:o.code,href:choiceTarget(kind,o)}));
+  const search=`<label class="home-search" for="scope-query">${uiIcon('search')}<span class="visually-hidden">Rechercher une opération</span><input id="scope-query" type="search" data-facet="choix" value="${esc(query)}" placeholder="Nom, code ou enseigne"></label>`;
+  const empty=status==='ok'?vide(list.changed?'Aucune opération ne correspond à votre recherche.':'Aucune opération disponible.'):'';
+  return `<div class="icon-heading">${iconBadge(kind)}<h1>${heading}</h1></div>${banner()}
+    ${unavailable&&status==='ok'?'<p role="status">L’opération demandée est indisponible. Sélectionnez un autre dossier.</p>':''}
+    <section class="result-panel operation-choice" aria-label="Choisir une opération">
+    ${operationListHeading('Choisir une opération','choice-options',search,list)}
+    <div class="operation-choices">${choices.length?operationTable(choices,flux?'Portée':'Dossier'):empty}</div></section>`;
 }
 function vDirectory(kind){
   const d=directories[kind],{q,op}=directoryState(),ops=sorted().filter(suivi);
@@ -494,12 +530,10 @@ function vDirectory(kind){
   const list=filterList(contentItems(kind,scoped?op:null),contentFilters[kind],contentSorts[kind],{query:q,searchKey:'q',matches:matchesContent});
   const prep=d.nav==='preparation',mode=kind==='produits'?productView():null;
   const heading=`<div class="hd"><div class="icon-heading">${iconBadge(kind)}<h1>${d.label}</h1></div>${mode?productViewSwitch(mode):''}${prep?'<button class="btn pri" data-act="new-op">Créer une opération</button>':''}</div>${banner()}`;
-  const navigation=`<aside class="catalog-sidebar">
-    ${prep?`<nav class="workspace-menu" aria-label="Contenus de préparation"><p>Préparation</p>${['operations','supports'].map(k=>`<a href="${directoryLink(k,scoped&&needsOperation(k)?op:null)}"${k===kind?' aria-current="page"':''}>${uiIcon(k)}${directories[k].item}</a>`).join('')}</nav>`:''}
-    ${list.toolbar}</aside>`;
+  const navigation=prep?`<nav class="workspace-menu" aria-label="Contenus de préparation"><p>Préparation</p>${['operations','supports'].map(k=>`<a href="${directoryLink(k,scoped&&needsOperation(k)?op:null)}"${k===kind?' aria-current="page"':''}>${uiIcon(k)}${directories[k].item}</a>`).join('')}</nav>`:'';
   const placeholders={operations:'Rechercher une opération, une enseigne ou un pilote…',supports:'Rechercher un support, un format ou un magasin…',produits:'Rechercher un libellé, une référence ou un rayon…',assets:'Rechercher un fichier, un support, un BAT ou un magasin…'};
   const search=`<label class="home-search" for="catalog-query">${uiIcon('search')}<span class="visually-hidden">Rechercher</span><input type="search" id="catalog-query" value="${esc(q)}" placeholder="${placeholders[kind]}"></label>`;
-  return workspace(navigation,search+`<section class="result-panel" id="catalog-results" data-kind="${kind}">${status==='ok'||ops.length?directoryResults(kind,op,list,mode):''}</section>`+(kind==='assets'?galerieVisuelle(null,op):''),heading);
+  return workspace(navigation,listTools('directory-options',search,list)+`<section class="result-panel" id="catalog-results" data-kind="${kind}">${status==='ok'||ops.length?directoryResults(kind,op,list,mode):''}</section>`+(kind==='assets'?galerieVisuelle(null,op):''),heading);
 }
 function suiviContent(ops){
  const rank={crit:0,warn:1,ok:2};
@@ -528,16 +562,13 @@ function vAccueil(){
  const ops=organizationOperations.filter(o=>suivi(o)&&!o.cloture);
  const organizationIds=new Set(organizationOperations.map(o=>o.id));
  const showBrico=!activeOrganization||sameOrganization(activeOrganization,'Nanotera');
- const header=`<div class="hd" id="home-top" tabindex="-1"><div><h1>Plan d’action commerciale</h1></div>
- <div class="row">${showBrico?'<a class="btn pri" href="operation/?op=bd-2704-deco&amp;parcours=production">Production Brico-déco</a>':''}<a class="btn" href="#contenus--assets?destination=flux&amp;${ROLE==='responsable'?'mode=partage':'parcours=production'}">Mes flux</a>${showBrico?'<a class="btn" href="operation/?op=bd-2704-deco&amp;assistant=1">✦ &nbsp; Ouvrir la démo Brico-déco</a>':''}<button class="btn pri" data-act="new-op"><span aria-hidden="true">+</span> Créer une opération</button></div></div>${banner()}`;
- const covers={operations:'preparation',produits:'produits',assets:'production'};
- const nav=`<nav class="content-doors" aria-label="Accès aux contenus">${Object.entries(covers).map(([k,file])=>`<a href="${directoryLink(k)}"><img src="assets/${file}.webp" width="520" height="520" alt=""><span class="door-caption"><span><strong>${directories[k].label}</strong><small>${directories[k].hint}</small></span><span class="door-open" aria-hidden="true">${uiIcon('arrow')}</span></span></a>`).join('')}</nav>`;
- if(status!=='ok'&&!S.operations.length)return header+nav;
- const search=`<label class="home-search" for="operation-query">${uiIcon('search')}<span class="visually-hidden">Rechercher dans Studio</span><input id="operation-query" type="search" placeholder="Rechercher une opération, un code ou une enseigne…" value="${esc(operationQuery)}"></label>`;
- return workspace(homeMenu(),`${header}${search}${nav}
+ const header=`<div class="hd" id="home-top" tabindex="-1"><h1>Plan d’action commerciale</h1>
+   <button class="btn pri" data-act="new-op"><span aria-hidden="true">+</span> Créer une opération</button></div>${banner()}`;
+ if(status!=='ok'&&!S.operations.length)return workspace(homeMenu(showBrico),header);
+ return workspace(homeMenu(showBrico),`${header}
+ <details id="planning" class="planning-block"${planningOpen?' open':''}><summary><span class="planning-label">${uiIcon('calendar')}<span class="planning-title">Planning des opérations</span></span><span class="planning-toggle"><span class="when-closed">Afficher</span><span class="when-open">Masquer</span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary><div class="planning-content">${planningOpen?planningContent():''}</div></details>
  <section class="result-panel" id="operation-results" aria-label="Opérations et résultats de recherche">${operationResults()}</section>
  <details class="quiet-panel" id="pac-suivi"${suiviOpen?' open':''}><summary>${uiIcon('priorities')}Actions prioritaires et indicateurs</summary><div id="pac-chiffres">${suiviOpen?suiviContent(ops):''}</div></details>
- <details id="planning" class="planning-block"${planningOpen?' open':''}><summary><span class="planning-label">${uiIcon('calendar')}<span class="planning-title">Planning des opérations</span></span><span class="planning-toggle"><span class="when-closed">Afficher le planning</span><span class="when-open">Masquer le planning</span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary><div class="planning-content">${planningOpen?planningContent():''}</div></details>
  <details class="quiet-panel" id="pac-activity"><summary>${uiIcon('activity')}Activité récente</summary><div>${journalContent(activeOrganization?S.journal.filter(entry=>organizationIds.has(entry.op)):S.journal,true)}</div></details>`)}
 
 
@@ -785,7 +816,7 @@ function productionContent(o,supportKey,revisionKey){
       <td data-l="Prochaine action">${esc(prochaine(s))}${probleme(s).length?`<div class="small issue-text">${esc(probleme(s).join(' · '))}</div>`:''}</td>
       <td>${openSupport(s)}</td></tr>`).join('')}</tbody></table></div>`;
   return `
-  <h2>Assets et BAT</h2>
+  <h2>Supports et BAT</h2>
   <div class="row"><span class="row" role="group" aria-label="Affichage"><button class="btn sm ${vueProd==='liste'?'pri':''}" aria-pressed="${vueProd==='liste'}" data-vue="liste">Liste</button><button class="btn sm ${vueProd==='kanban'?'pri':''}" aria-pressed="${vueProd==='kanban'}" data-vue="kanban">Colonnes</button></span><input id="q-prod" type="search" placeholder="Rechercher un support ou un fichier" value="${esc(q)}" aria-label="Rechercher"></div>
   ${list.toolbar}${list.count}
   ${ss.length?(vueProd==='liste'?`<section class="card">${liste()}</section>`:`<div class="kan">${STATUTS.map(([k,l])=>{const c=ss.filter(s=>s.statut===k);return `<div class="col"><h3>${l}<span class="muted">${c.length}</span></h3>${c.map(card).join('')}</div>`}).join('')}</div>`):`<section class="card">${vide(tous.some(enProd)?'Aucun support ne correspond à ce filtre.':'Aucun support en production.')}</section>`}
@@ -836,11 +867,8 @@ function render(){
    const href=choiceTarget(dir,dossier);
    if(href.startsWith('operation/')){location.replace(href);return}
  }
- document.querySelectorAll('.global-nav a[data-v]').forEach(a=>{
-   if(a.dataset.v==='produits'||a.dataset.v==='production')a.href=directoryLink(a.dataset.v==='produits'?'produits':'assets',scopedId);
-   if(a.dataset.v===active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  const label=dir?directories[dir].label:r.v==='administration'?'Administration':'Pilotage';
- const trail=r.v==='accueil'?'':`<nav class="breadcrumb" aria-label="Fil d’Ariane"><a href="#accueil">Studio</a><span aria-hidden="true">›</span>${inOp?`<a href="${directoryLink(dir,needsOperation(dir)?scopedId:null)}">${label}</a>`:`<span>${label}</span>`}</nav>`;
+ const trail=!inOp?'':`<nav class="breadcrumb" aria-label="Fil d’Ariane"><a href="#accueil">Studio</a><span aria-hidden="true">›</span><a href="${directoryLink(dir,needsOperation(dir)?scopedId:null)}">${label}</a></nav>`;
  $('#view').innerHTML=trail+VUES[r.v](r.tab,r.context)+`<footer class="app-footer"><span><strong>BigOne Studio</strong> · Nanotera</span><span>Version ${VERSION}</span></footer>`;
  const urls={pilotage:'#accueil',preparation:scopedId?lien('preparation',scopedId,'cadrage'):directoryLink('operations'),produits:directoryLink('produits',scopedId),production:directoryLink('assets',scopedId)};
  const picker=dossier&&{

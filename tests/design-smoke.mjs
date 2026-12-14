@@ -21,6 +21,22 @@ vm.runInContext(js,context);
 vm.runInContext("imagesDepart.set('atelier','data:image/png;base64,AA=='); imagesDepart.set('fleurs','data:image/png;base64,AA==')",context);
 const run=s=>vm.runInContext(s,context);
 run(`S.operations.push({id:'qa-design',nom:'Opération <test> & prix',reseau:'Réseau QA',debut:'2027-01-05',fin:'2027-01-17',brief:{objectif:'Trafic',responsable:'QA'}});cur='qa-design';status='ok';`);
+// Le pilotage offre la même entrée que les sélecteurs des trois espaces.
+const accueil=run('vAccueil()');
+assert.doesNotMatch(html,/class="global-nav"/);
+assert.doesNotMatch(accueil,/content-doors|door-caption/);
+assert.match(accueil,/id="planning" class="planning-block">/);
+assert.match(accueil,/class="pac-operation" href="#preparation--qa-design--cadrage"/);
+assert.match(accueil,/parcours=production#production/);
+assert.match(accueil,/id="pac-options"/);
+assert.match(run("operationTable(Array(9).fill({o:curOp(),href:'#accueil'}),'Phase',8)"),/Une autre opération/);
+assert.ok(run("matchesOperation({nom:'A',code:'RS-012'},'rs-012')"));
+assert.deepEqual(Array.from(run(`filterList([
+  {name:'passée',periode:'Terminée',debut:'2026-03-01'},
+  {name:'inconnue',periode:'Non renseignée'},
+  {name:'à venir',periode:'À venir',debut:'2027-01-02'},
+  {name:'maintenant',periode:'En cours',debut:'2026-12-01'}
+],[],['prochaines']).visible`),r=>r.name),['maintenant','à venir','passée','inconnue']);
 assert.equal(run("banner()"),'');
 assert.equal(run("src('demo')"),'');
 assert.ok(run("src('public')").includes('Relevé public'));

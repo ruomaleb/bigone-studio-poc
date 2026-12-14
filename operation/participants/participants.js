@@ -140,8 +140,7 @@ const tbl = (heads, rows) => '<div class="tableWrap"><table><thead><tr>' + heads
   '</tbody></table></div>';
 const tr = (...cells) => '<tr>' + cells.map(x => '<td>' + x + '</td>').join('') + '</tr>';
 const row = (a, b) => '<div class="row"><div>' + a + '</div><div>' + b + '</div></div>';
-const title = (t, sub) => '<div class="kicker">' + (mode === 'admin' ? 'Paramétrage enseigne' : 'Espace point de vente') + '</div><h2>' + esc(t) +
-  '</h2><p class="intro">' + esc(sub) + '</p>';
+const title = (t,sub) => '<h2>' + esc(t) + '</h2><p class="intro">' + esc(sub) + '</p>';
 const math = (a, b) => '<div class="math"><span>' + esc(a) + '</span><strong>' + esc(b) + '</strong></div>';
 const allItems = () => [...data.items, ...data.kits];
 const available = () => allItems().filter(x => x.on);
@@ -179,9 +178,11 @@ function groupEditor() {
   const version = fld('Version proposée', '<select id="group-version">' + data.versions.map(v => opt(v.id, nameVersion(v), draft.version)).join(
     '') + '</select>');
   const items = chosenOffers();
-  const assortment = '<div class="assort"><strong>' + ('Assortiment · ' + esc(V(draft.version).name)) + ' · ' + items.length + ' référence' + (items.length > 1 ? 's' :
-      '') + '</strong><p>' + esc(items.map(p => p.name).join(' · ') || 'Associez des produits à cette version dans le PIM.') +
-    '</p><a target="_parent" href="' + esc(core.pimLink(draft.version)) + '">Consulter cette version dans le PIM</a></div>';
+  const names = '<p>' + esc(items.map(p => p.name).join(' · ') || 'Associez des produits à cette version dans le PIM.') + '</p>';
+  const total = items.length + ' référence' + (items.length > 1 ? 's' : '');
+  const assortment = '<div class="assort">' +
+    (items.length > 8 ? '<details><summary>Voir les ' + total + '</summary>' + names + '</details>' : '<strong>' + total + '</strong>' + names) +
+    '<a target="_parent" href="' + esc(core.pimLink(draft.version)) + '">Consulter cette version dans le PIM</a></div>';
   const facets = Object.entries(axes).map(([key, label]) => {
     const values = [...new Set(network.map(t => t[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
     return '<fieldset class="facet"><legend>' + esc(label) + '</legend>' + values.map(v =>
@@ -292,8 +293,8 @@ function entry() {
   const participation = must() ? '<div class="rows">' + row('<b>Participation obligatoire</b><span class="hint">Votre enseigne a inscrit ce magasin à l’opération.</span>', tag('Obligatoire', 'green')) + '</div>' :
     '<div class="pills">' + radio('reply.yn', 'yes', reply.yn, 'Oui, je participe') +
     radio('reply.yn', 'no', reply.yn, 'Non, je décline') + '</div>';
-  return title('Ma participation', 'Consultez l’offre proposée à votre magasin avant de répondre.') +
-    section('Version et assortiment proposés', choices) + section('Participer à l’opération', participation) +
+  return title('Participer à l’opération', 'Consultez l’offre proposée à votre magasin avant de répondre.') +
+    section('Version et assortiment proposés', choices) + section('Votre réponse', participation) +
     (reply.yn === 'no' ? note('Vous pouvez confirmer votre refus dans le récapitulatif.') : '');
 }
 
@@ -434,9 +435,8 @@ function right() {
     ]
   }
   return '<div class="asideHead">' + ico(mode === 'admin' ? 'eye' : 'list') + (mode === 'admin' ? 'Aperçu des règles' : 'Ma réponse') +
-    '</div><div class="asideBody"><h3>' + esc(cap) + '</h3><p>' + esc(desc) + '</p>' + lines.map(x => math(x[0], x[1])).join('') + '</div><div class="asideFoot">' +
-    (mode === 'admin' ? 'Paramétrage de l’opération' :
-      'Montants de démonstration. Les coûts de presse, d’OOH et d’impression du tract sont hors de ces montants.') + '</div>'
+    '</div><div class="asideBody"><h3>' + esc(cap) + '</h3><p>' + esc(desc) + '</p>' + lines.map(x => math(x[0], x[1])).join('') + '</div>' +
+    (mode === 'admin' ? '' : '<div class="asideFoot">Montants de démonstration hors presse, affichage extérieur et impression du tract.</div>');
 }
 const pages = {
   rules,
@@ -451,24 +451,20 @@ const pages = {
   summary
 };
 
-let stepQuery='';
-window.filterSteps=value=>{
-  stepQuery=value.trim().toLocaleLowerCase('fr');
-  document.querySelectorAll('.navItem').forEach(button=>{
-    button.hidden=!button.textContent.toLocaleLowerCase('fr').includes(stepQuery);
-  });
-};
 function render() {
   sanitize();
   const menu = tabs();
   if (!menu.some(t => t[0] === tab)) tab = menu[0][0];
   document.querySelector('#modes').innerHTML = (!core.canConfigure ? '' : modeBtn('admin', 'Paramétrer les choix') + (stores.length ? modeBtn('shop', 'Aperçu magasin') : ''));
-  document.querySelector('#nav').innerHTML = '<div class="navHead">' + ico(mode === 'admin' ? 'setup' : 'shop') + (mode === 'admin' ? 'Choix proposés' :
-      'Ma participation') + '</div><div class="navBody">' + menu.map(([k, t, ic]) => '<button type="button" data-action="go:' + k + '" class="navItem ' + (tab ===
-      k ? 'active' : '') + '" ' + (tab === k ? 'aria-current="page"' : '') + '>' + ico(ic) + esc(t) + '</button>').join('') +
-    '</div>' + (mode === 'shop' && !core.shop ? '<div class="navFoot"><label>Magasin de l’aperçu<select id="store">' + stores.slice(0,20).map((s,i)=>'<option value="'+i+'" '+(i===store?'selected':'')+'>'+esc(s)+'</option>').join('')+(store>=20?'<option selected value="'+store+'">'+esc(stores[store])+'</option>':'')+'</select></label></div>' : '');
-  const n = menu.findIndex(t => t[0] === tab),
-    next = menu[n + 1],
+  const n = menu.findIndex(t => t[0] === tab);
+  const stages = menu.length < 2 ? '' : '<div class="navHead">Étape ' + (n+1) + ' sur ' + menu.length +
+    '</div><div class="navBody">' + menu.map(([k,t,ic]) => '<button type="button" data-action="go:' + k + '" class="navItem' +
+      (tab === k ? ' active" aria-current="step"' : '"') + '>' + ico(ic) + esc(t) + '</button>').join('') + '</div>';
+  const preview = mode !== 'shop' || core.shop ? '' : '<div class="navFoot"><label>Magasin de l’aperçu<select id="store">' +
+    stores.slice(0,20).map((s,i)=>'<option value="' + i + '" ' + (i===store ? 'selected' : '') + '>' + esc(s) + '</option>').join('') +
+    (store >= 20 ? '<option selected value="' + store + '">' + esc(stores[store]) + '</option>' : '') + '</select></label></div>';
+  document.querySelector('#nav').innerHTML = stages + preview;
+  const next = menu[n + 1],
     prev = menu[n - 1],
     problem = mode === 'shop' ? issue() : null;
   let action = '';
@@ -479,7 +475,6 @@ function render() {
   document.querySelector('#panel').innerHTML = pages[tab]() + '<div class="actions"><div>' + (prev ? btn('Précédent', 'go:' + prev[0]) : '<span class="subtle">' + (
     isSnapshot ? 'Essai temporaire de la planche' : persistOK ? 'Sauvegarde serveur' : 'Enregistrement à reprendre') + '</span>') + '</div>' + action + '</div>';
   document.querySelector('#aside').innerHTML = right();
-  window.filterSteps(stepQuery)
 }
 let timer;
 
@@ -576,7 +571,6 @@ document.addEventListener('change', e => {
   update(el);
   if (el.matches('input[type=text],input[type=number]')) {
     document.querySelector('#aside').innerHTML = right();
-  window.filterSteps(stepQuery);
     if (tab === 'plv' && el.dataset.path.includes('.parts.')) {
       const i = Number(el.dataset.path.split('.')[1]);
       document.querySelector('input[data-path="kits.' + i + '.on"]').checked = data.kits[i].on
