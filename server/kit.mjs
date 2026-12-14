@@ -1,5 +1,5 @@
 // The production pilot uses the operation's offers and confirmed shop responses.
-import {photo} from './edition.mjs?v=20261129.3';
+import {photo} from './edition.mjs?v=20261214.1';
 import {participantsOf} from './targeting.mjs';
 
 export const formats = {
@@ -15,7 +15,52 @@ const originalKit = {
 };
 
 export function kitOptions(s) {
-  return s.kitOptions || {...originalKit,...s.kit?.options, product:s.kit?.product};
+  return s.kitOptions || {...originalKit,...s.kit?.options, product:s.kit?.product,formats:activeFormats(s.kit)};
+}
+
+// Old pilots implicitly included both formats. Keep their proof signatures
+// unchanged until the first intentional removal of that specific format.
+const activeFormats = kit => Object.keys(formats).filter(id=>!kit?.excludedFormats?.includes(id));
+export function kitColumns(s) {
+  const k=s.kit;
+  if (!k) return [];
+  const selected=activeFormats(k);
+  const outputs=k.proofs?.length ? kitDemand(s).outputs : [];
+  return Object.entries(formats).map(([kitFormat,format])=>{
+    const active=selected.includes(kitFormat);
+    const demand=outputs.filter(o=>o.spec.format===kitFormat);
+    const proofs=demand.map(o=>currentProof(k,o.signature));
+    const approved=proofs.length>0 && proofs.every(p=>p?.approved);
+    const past=k.proofs?.some(p=>p.spec.format===kitFormat);
+    return {
+      id:'kit:'+kitFormat,kitFormat,typology:'digital-proprietaire',
+      name:kitOptions(s).name+' · '+format.name,
+      products:active?[k.product]:[],
+      state:approved?'Validé':proofs.some(Boolean)?'En revue':'En préparation',
+      review:active && !!past && (!proofs.length || proofs.some(p=>!p)),
+      obsoleteProducts:!active && past?[k.product]:[]
+    };
+  });
+}
+
+export function setKitSelection(s,support,ids) {
+  const k=s.kit, format=support?.kitFormat;
+  if (!k || !Object.hasOwn(formats,format) || support.id!=='kit:'+format)
+    throw Object.assign(new Error('Format du kit inconnu.'),{status:422});
+  if (!Array.isArray(ids) || ids.length>1 || ids.length && (ids[0]!==k.product ||
+    !s.products.some(p=>p.id===k.product && p.versions?.some(v=>s.config.versions.some(x=>x.id===v)))))
+    throw Object.assign(new Error('Seul le produit éligible du kit peut être affecté à ce format.'),{status:422});
+  const active=ids.length===1;
+  if (activeFormats(k).includes(format)===active) return false;
+  const excluded=new Set(k.excludedFormats);
+  if (active) excluded.delete(format);
+  else {
+    excluded.add(format);
+    k.formatRevisions??={};
+    k.formatRevisions[format]=(k.formatRevisions[format]||0)+1;
+  }
+  k.excludedFormats=[...excluded];
+  return true;
 }
 
 export function initPilot(s, blank) {
@@ -41,9 +86,10 @@ export function initPilot(s, blank) {
 export function kitDemand(s) {
   const stores = participantsOf(s);
   const counts = {invited:stores.length, yes:0, no:0, waiting:0, shops:0, posters:0, budget:0};
-  const {poster}=kitOptions(s);
+  const {poster,formats:enabled}=kitOptions(s);
   const outputs = new Map();
   const issues = [];
+  if (!enabled.length) issues.push('Sélectionnez un format du kit dans la matrice des supports.');
   const product = s.products.find(p => p.id === s.kit.product);
   for (const shop of stores) {
     const r = s.replies[shop.id];
@@ -54,6 +100,7 @@ export function kitDemand(s) {
     if (r.media?.[1]) counts.budget += r.budget || 0;
     if (!r.kit && s.kitFrame?.kit!=='inclus') continue;
     counts.shops++;
+    if (!enabled.length) continue;
     if (!product?.versions.includes(r.v) || !r.picks?.[product.id]) {
       issues.push(shop.name + ' · offre absente de la sélection éligible'); continue;
     }
@@ -63,9 +110,11 @@ export function kitDemand(s) {
     }
     const image=photo(s,product);
     if(!image){issues.push(product.name+' · visuel PIM manquant pour '+shop.name);continue;}
-    for (const format of Object.keys(formats)) {
+    for (const format of enabled) {
       const spec = {model:1, format, product:product.id, title:product.name, brand:product.brand || s.op.network,
         cents:Math.round(price*100), theme:s.kit.theme, image};
+      const revision=s.kit.formatRevisions?.[format];
+      if (revision) spec.formatRevision=revision;
       const signature = JSON.stringify(spec);
       if (!outputs.has(signature)) outputs.set(signature, {signature,spec,shops:[]});
       outputs.get(signature).shops.push({id:shop.id,name:shop.name});
@@ -75,11 +124,21 @@ export function kitDemand(s) {
 }
 
 export function currentProof(kit, signature) {
-  return kit.proofs.findLast(p => p.signature === signature);
+  const proof=kit.proofs.findLast(p=>p.signature===signature);
+  if (proof && activeFormats(kit).includes(proof.spec.format) &&
+      proof.spec.formatRevision===kit.formatRevisions?.[proof.spec.format]) return proof;
 }
 export function storeKits(s, store) {
+  // Keep the original receipts and files intact for Studio, but allow a shop
+  // to download only approved renders still assigned to that shop.
+  const available=new Set();
+  for(const output of kitDemand(s).outputs){
+    if(!output.shops.some(t=>t.id===store))continue;
+    const p=currentProof(s.kit,output.signature);
+    if(p?.approved)available.add(p.id);
+  }
   return s.kit.deliveries.map(d => ({
-    id:d.id, at:d.at, receipt:d.receipt, files:d.files.filter(f=>f.shops.some(x=>x.id===store)).map(f=>({id:f.id,name:f.name,sha256:f.sha256,format:f.format,revision:f.revision}))
+    id:d.id, at:d.at, receipt:d.receipt, files:d.files.filter(f=>available.has(f.id) && f.shops.some(x=>x.id===store)).map(f=>({id:f.id,name:f.name,sha256:f.sha256,format:f.format,revision:f.revision}))
   })).filter(d=>d.files.length);
 }
 export function changeKit(s, action, p, check) {
@@ -125,6 +184,8 @@ export function changeKit(s, action, p, check) {
   }
   const f=k.proofs.find(x=>x.id===p.id);
   check(f,'Épreuve introuvable.');
+  check(kitDemand(s).outputs.some(o=>o.signature===f.signature) && currentProof(k,f.signature)===f,
+    'Cette épreuve est archivée. Ouvrez le rendu en cours avant de poursuivre.',409);
   if(action==='kit-approve' && f.approved) return false;
   check(!f.approved,'Cette épreuve est déjà validée.');
   if(action==='kit-note') {

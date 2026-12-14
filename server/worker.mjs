@@ -1,6 +1,6 @@
-import {initPilot,changeKit} from './kit.mjs?v=20261129.3';
+import {initPilot,changeKit,kitDemand,currentProof} from './kit.mjs?v=20261214.1';
 import {storeRender,readRender} from './kit-files.mjs';
-import {reviewerState, annotate, pdfProofs, pdfLimit, publishPdf} from './edition.mjs?v=20261129.9';
+import {checkComposition, reviewerState, annotate, pdfProofs, pdfLimit, publishPdf} from './edition.mjs?v=20261214.1';
 import {
   example,
   bricoExample,
@@ -10,7 +10,7 @@ import {
   forRole,
   mutate,
   required
-} from './model.mjs?v=20261129.9';
+} from './model.mjs?v=20261214.1';
 import {
   answer
 } from './assistant.mjs';
@@ -100,7 +100,7 @@ async function dispatch(req, env) {
   const url = new URL(req.url),
     path = url.pathname;
   if (path === '/health') return {
-    version: '2026-11-29.9',
+    version: '2026-12-14.1',
     ok: true
   };
   required(req.method === 'POST', 'Méthode indisponible.', 405);
@@ -168,7 +168,10 @@ async function dispatch(req, env) {
     return {key:k};
   }
   if(path==='/kit-review-invite'){
-    required(!scope && s.kit?.proofs.some(f=>f.id===p.id),'Accès enseigne et épreuve requis.',403);
+    const proof=s.kit?.proofs.find(f=>f.id===p.id);
+    required(!scope && proof,'Accès enseigne et épreuve requis.',403);
+    required(kitDemand(s).outputs.some(o=>o.signature===proof.signature) && currentProof(s.kit,proof.signature)===proof,
+      'Cette épreuve est archivée. Ouvrez le rendu en cours avant de poursuivre.',409);
     const k=token();
     await sessionStmt(env.DB,await hash(k),row.id,'@kit:'+p.id).run();
     return {key:k};
@@ -228,6 +231,7 @@ async function dispatch(req, env) {
     required(!s.op.closed, 'Dossier clôturé.', 409);
     const x = s.supports.find(y => y.id === p.id);
     required(x, 'Support absent.');
+    checkComposition(x);
     required(!x.layoutBrief,'Utilisez le dépôt PDF du parcours de production.');
     required(!['Validé', 'En revue', 'Remis'].includes(x.state), 'Ouvrez une nouvelle révision.');
     required(typeof p.content === 'string' && p.content.length <= 1400000 && p.content.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(p.content),
@@ -245,6 +249,7 @@ async function dispatch(req, env) {
       mime
     };
     x.file = '';
+    delete x.needsNewProof;
     s.audit.push({
       at: new Date().toISOString(),
       action: 'upload',

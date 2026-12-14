@@ -1,7 +1,7 @@
 import {isDigitalCatalogue,cataloguePublication} from '../server/catalogue.mjs?v=20261129.9';
-import {cataloguePreviewButton} from './catalogue-preview.mjs?v=20261130.5';
-import {esc,route} from './views.mjs?v=20261129.9';
-import {eligible} from '../server/model.mjs?v=20261129.3';
+import {cataloguePreviewButton} from './catalogue-preview.mjs?v=20261214.1';
+import {esc,route} from './views.mjs?v=20261214.1';
+import {eligible} from '../server/model.mjs?v=20261214.1';
 import {missingBonialUnit,displayVersions,versionLabel} from '../server/brico.mjs?v=20261129.9';
 import {flowDestination,flowLabel,promoDestinationKey} from '../server/promo-flows.mjs?v=20261129.9';
 

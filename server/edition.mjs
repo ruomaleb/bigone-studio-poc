@@ -15,9 +15,25 @@ export function photo(s,p) {
 export function visuals(s,p) {
   return productMedia(s,p).filter(m=>['image','logo'].includes(m.kind)).map(m=>({url:m.url,label:m.label||p.name}));
 }
+// An assignment and its actual placement have separate lifetimes. An older
+// dossier without unplaced keeps its original page fallback.
+export function compositionBlocker(x) {
+  if(x.syncConflict) return x.syncConflict;
+  const waiting=x.unplaced?.filter(id=>x.products.includes(id)).length||0;
+  if(waiting) return waiting===1?'Un produit est affecté mais reste à placer.':waiting+' produits affectés restent à placer.';
+  if(x.imageBlocks?.some(b=>b.productId&&!x.products.includes(b.productId)))
+    return 'Un visuel lié à un produit retiré subsiste. Retirez le visuel ou réaffectez le produit.';
+  if(x.awaitingReplacement&&!x.products.length)
+    return 'La dernière offre a été retirée. Ajoutez une offre ou confirmez un support sans produit.';
+  return '';
+}
+export function checkComposition(x) {
+  const reason=compositionBlocker(x);
+  check(!reason,reason);
+}
 export function compose(s,x) {
   const groups = new Map();
-  for (const p of s.products.filter(p=>x.products.includes(p.id))) {
+  for (const p of s.products.filter(p=>x.products.includes(p.id)&&!x.unplaced?.includes(p.id))) {
     const page = Math.max(1,Math.min(x.pages, Number(x.useByPage?.[p.id] ?? p.page) || 1));
     if (!groups.has(page)) groups.set(page,[]);
     groups.get(page).push(p);
@@ -101,6 +117,7 @@ export function briefOutdated(s,x) {
   return !!x.layoutBrief && JSON.stringify(x.layoutBrief.content)!==JSON.stringify(briefContent(s,x));
 }
 export function submitBrief(s,x) {
+  checkComposition(x);
   check(!['Validé','Remis'].includes(x.state),'Rouvrez la production avant de modifier le brief.');
   const content=briefContent(s,x);
   check(content.blocks.length,'Placez un contenu avant de transmettre le brief.');
@@ -111,6 +128,7 @@ export function submitBrief(s,x) {
   return true;
 }
 export function publishPdf(s,x,attachment,pages) {
+  checkComposition(x);
   check(x.layoutBrief && !briefOutdated(s,x),'Transmettez le brief à jour avant le dépôt du PDF.');
   const round=nextRound(x);
   const prior=pdfProofs(x).at(-1);
@@ -125,6 +143,8 @@ export function publishPdf(s,x,attachment,pages) {
   x.proofs.push({revision:x.revision,round,pages,mode:'file',attachment,blocks:[],sent:stamp(),
     briefVersion:x.layoutBrief.version,commercialVersions:commercialVersions(s,x)});
   x.state='En revue';
+  delete x.obsoleteProducts;
+  delete x.needsNewProof;
   x.review=false;
   x.layoutDirty=false;
   return round;
@@ -148,8 +168,14 @@ export function editLayout(s,x,p) {
     const newImage=asset&&/^img-[a-f0-9-]{36}$/.test(p.block);
 
     check(product||text||image||newImage||(p.step==='text' && /^txt-[a-f0-9-]{36}$/.test(p.block)), 'Contenu absent.');
-    if (p.step==='remove') {
+    if(p.step==='unplace') {
+      check(product && x.products.includes(product.id),'Affectation absente.');
+      x.unplaced=[...new Set([...(x.unplaced||[]),product.id])];
+      if(x.useByPage) delete x.useByPage[product.id];
+      delete x.layout[product.id];
+    } else if (p.step==='remove') {
       if (product) {
+        check(x.products.includes(product.id),'Affectation absente.');
         x.products=x.products.filter(id=>id!==product.id);
         if(x.useByPage) delete x.useByPage[product.id];
         if(x.layout) delete x.layout[product.id];
@@ -163,12 +189,13 @@ export function editLayout(s,x,p) {
       if(product){
         check(!x.scope||x.scope==='Toutes'||product.versions.includes(x.scope),'Produit hors assortiment.');
         if(!x.products.includes(product.id)) x.products.push(product.id);
+        if(x.unplaced) x.unplaced=x.unplaced.filter(id=>id!==product.id);
         (x.useByPage||={})[product.id]=p.page;
         (x.layout||={})[product.id]=box;
       } else if(image||newImage){
         if(image)Object.assign(image,box);
         else {check((x.imageBlocks||[]).length<300,'Le support comporte déjà 300 visuels.');
-          (x.imageBlocks||=[]).push({id:p.block,kind:'image',name:asset.label,image:asset.url,...box});}
+          (x.imageBlocks||=[]).push({id:p.block,kind:'image',name:asset.label,image:asset.url,...(x.products.includes(imageSource.id)?{productId:imageSource.id}:{}),...box});}
       } else {
         check(short(p.text || text?.name,220),'Texte requis (220 caractères maximum).');
         const value={id:p.block,kind:'text',name:(p.text||text.name).trim(),...box};

@@ -1,8 +1,8 @@
 import {sourceCatalogue,productFamily,isDigitalCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 import {mountProof,proofBytes} from './proof-file.mjs?v=20261129.5';
-import {compose,pdfProofs,photo,visuals,canDerivePosters,posterOffers} from '../server/edition.mjs?v=20261129.9';
-import {esc,euros,btn,link,route,priorityNames} from './views.mjs?v=20261129.9';
-import {productionLabels,productionRoute,productionStage,hasApprovedPdf,timeline,versionContext,briefDetails,briefDownload,stageContent,reviewActions} from './production-steps.mjs?v=20261129.7';
+import {compose,pdfProofs,photo,visuals,canDerivePosters,posterOffers,compositionBlocker} from '../server/edition.mjs?v=20261214.1';
+import {esc,euros,btn,link,route,priorityNames} from './views.mjs?v=20261214.1';
+import {productionLabels,productionRoute,productionStage,hasApprovedPdf,timeline,versionContext,briefDetails,briefDownload,stageContent,reviewActions} from './production-steps.mjs?v=20261214.1';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const round=v=>Math.round(v*100)/100;
@@ -13,6 +13,56 @@ const rect=b=>'left:'+b.x+'%;top:'+b.y+'%;width:'+b.w+'%;height:'+b.h+'%';
 const time=t=>new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const norm=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function pageLabel(source,i){return source?.pages?.[i-1]?.label || 'Page '+i;}
+// Preserve a deliberate drop or manual coordinates. For a transfer without
+// coordinates, prefer a free slot at the same size without moving other blocks.
+function freeSlot(v,box) {
+  const others=v.plan.blocks.filter(b=>b.page===box.page&&b.id!==box.block&&b.kind==='product');
+  const {w,h}=box;
+  const free=(x,y)=>!others.some(b=>x<b.x+b.w && b.x<x+w && y<b.y+b.h && b.y<y+h);
+  if(free(box.x,box.y))return box;
+  const coords=(key,size,start)=>[...new Set([start,...others.map(b=>round(b[key]+b[size]+2))])].sort((a,b)=>a-b);
+  const xs=coords('x','w',4),ys=coords('y','h',7);
+  for(const y of ys){
+    if(y+h>100)break;
+    for(const x of xs){
+      if(x+w>100)break;
+      if(free(x,y))return {...box,x,y};
+    }
+  }
+  return null;
+}
+function properties(v,block) {
+  if(!block||v.locked)return '';
+  const {s,x,plan}=v,product=block.kind==='product';
+  const linked=s.supports.filter(t=>t.posterSource?.mode==='sync' && t.posterSource.id===x.id &&
+    t.posterSource.page===block.page && t.posterSource.products.includes(block.id));
+  const orphan=block.kind==='image' && block.productId && !x.products.includes(block.productId);
+  const removeProduct='<div class="ed-affect-actions">'+
+    action('unplace','À replacer','title="Renvoyer le produit au chutier en conservant son affectation"')+
+    '<small>Conserve la coche du support et libère la place.</small>'+
+    '<details><summary>Retirer du support</summary><p>Cette action décoche le produit dans la matrice pour ce support.'+
+    (x.posterSource?.mode==='sync'?' Le suivi de cette référence sera interrompu.':'')+'</p>'+
+    action('remove','Confirmer le retrait')+'</details></div>';
+  return '<form class="ed-properties" data-edform="box"><div class="ed-prop-head"><h3>Bloc sélectionné</h3>'+
+    action('clear','×','aria-label="Fermer les propriétés du bloc"')+'</div><p>'+esc(block.name)+'</p>'+
+    (orphan?'<p class="ed-orphan">Ce visuel correspond à un produit retiré du support.</p>':'')+
+    (block.kind==='text'?field('Texte','<input name="text" required maxlength="220" value="'+esc(block.name)+'">'):'')+
+    (plan.pages>1?field('Page du bloc','<select name="page">'+Array.from({length:plan.pages},(_,i)=>option(i+1,'Page '+(i+1),block.page)).join('')+'</select>'):'')+
+    '<div class="ed-coords">'+[['x','Gauche'],['y','Haut'],['w','Largeur'],['h','Hauteur']].map(([k,l])=>field(l+' (%)','<input type="number" step="0.01" min="0" max="100" required name="'+k+'" value="'+round(block[k])+'">')).join('')+'</div><button class="ed-btn">Appliquer</button>'+
+    (linked.length?'<p class="ed-orphan">Si le produit quitte la page, les affiches synchronisées seront actualisées.</p>':'')+
+    (product?removeProduct:action('remove','Retirer de la page'))+'</form>';
+}
+function placementNotice(v,issue) {
+  const {x,mode,reviewer}=v;
+  if(mode==='bat'&&!issue&&(x.review||x.needsNewProof))return '<div class="ed-review-message" role="status">Cette épreuve doit être revue. La validation est suspendue.</div>';
+  if(!issue||reviewer)return '';
+  const orphan=x.imageBlocks?.find(b=>b.productId&&!x.products.includes(b.productId));
+  const fix=mode!=='fer'?link(productionRoute(x,'fer',orphan?.page||1),'Revoir la composition','quiet'):
+    x.unplaced?.length?action('pending','Voir les produits à replacer'):
+    orphan?link(productionRoute(x,'fer',orphan.page),'Visuel en page '+orphan.page,'quiet'):
+    x.awaitingReplacement&&!v.locked&&!x.syncConflict?btn('allowEmpty','Confirmer un support sans produit',x.id,'ed-btn'):'';
+  return '<div class="ed-review-message ed-blockage" role="status"><span><strong>Brief et BAT bloqués.</strong> '+esc(issue)+'</span>'+fix+'</div>';
+}
 function visual(plan,source,n,selected,mini=false,editable=false) {
   const art=(plan.mode==='catalogue' || (plan.coverPages||source?.coverPages||[]).includes(n)) && source?.pages?.[n-1]?.image;
   const blocks=plan.blocks.filter(b=>b.page===n);
@@ -26,7 +76,7 @@ function visual(plan,source,n,selected,mini=false,editable=false) {
   return (art?'<img class="ed-art" draggable="false" src="'+esc(art)+'" alt="'+(mini?'':esc(pageLabel(source,n)))+'">':'')+contents;
 }
 export function editorController({context,save,api,notify,render}) {
-  let selection='', filter='',rayon='',available=false,category='',bank='products', note='',reply='',author='',anchor=null,activeThread='',filterNotes='all',busy=false,drag=null,last='',invite='',draftId='',replyId='',zoom=1;
+  let selection='', filter='',rayon='',presence='',category='',bank='products', note='',reply='',author='',anchor=null,activeThread='',filterNotes='all',busy=false,drag=null,last='',invite='',draftId='',replyId='',zoom=1;
   try{author=localStorage.getItem('studio.bat.signature')||'';}catch{}
   function current(){
     const ctx=context(),q=new URLSearchParams(location.hash.split('?')[1]),reviewer=ctx?.role==='relecteur';
@@ -52,23 +102,44 @@ export function editorController({context,save,api,notify,render}) {
       const depts=[...new Set(eligible.map(p=>p.rayon||'Sans rayon'))].sort();
       const families=[...new Set(eligible.filter(p=>!rayon||p.rayon===rayon).map(p=>productFamily(s,p)))].sort();
       const selected=plan.blocks.find(b=>b.id===selection&&b.page===page);
-      const products=eligible.filter(p=>(!rayon||(p.rayon||'Sans rayon')===rayon)&&(!category||productFamily(s,p)===category)&&(bank==='images'||!available||!x.products.includes(p.id))&&norm([p.name,p.ref,p.id,p.rayon].join(' ')).includes(norm(filter)));
-      const rank = {star:0,top:1,standard:2};
-      products.sort((a,b) => (rank[a.priority]??2)-(rank[b.priority]??2));
-      const assets=[],seen=new Set();
-      for(const p of products)visuals(s,p).forEach((a,i)=>{if(!seen.has(a.url)){seen.add(a.url);assets.push({...a,product:p.id,index:i});}});
-      return '<h3>Chutier</h3><div class="ed-bank-switch">'+[['products','Produits'],['images','Visuels']].map(([k,l])=>action('bank',l,'aria-pressed="'+(bank===k)+'" data-bank="'+k+'"')).join('')+'</div>'+field('Rayon','<select data-filter="rayon">'+option('','Tous les rayons',rayon)+depts.map(d=>option(d,d,rayon)).join('')+'</select>')+
+      const assigned=new Set(x.products), placements=new Map(plan.blocks.filter(b=>b.kind==='product').map(b=>[b.id,b.page]));
+      const kind=p=>!assigned.has(p.id)?'outside':placements.has(p.id)?'placed':'pending';
+      const products=eligible.filter(p=>(!rayon||(p.rayon||'Sans rayon')===rayon)&&(!category||productFamily(s,p)===category)&&
+        (bank==='images'||!presence||kind(p)===presence)&&norm([p.name,p.ref,p.id,p.rayon].join(' ')).includes(norm(filter)));
+      const rank={star:0,top:1,standard:2};
+      products.sort((a,b)=>Number(kind(b)==='pending')-Number(kind(a)==='pending')||(rank[a.priority]??2)-(rank[b.priority]??2));
+      const origin=x.posterSource?.mode==='sync'?x.posterSource:null;
+      const parent=origin&&s.supports.find(y=>y.id===origin.id);
+      const sourceIds=parent?new Set(posterOffers(s,parent,origin.page).map(b=>b.id)):null;
+      function productItem(p) {
+        const image=photo(s,p), status=kind(p), outside=status==='outside', pending=status==='pending';
+        const limited=outside && origin && (!sourceIds?.has(p.id)||(!origin.products.includes(p.id)&&origin.products.length>=3));
+        const disabled=locked||limited;
+        const caption=pending?'À replacer':outside?'Hors support':'Page '+placements.get(p.id);
+        const title=(outside?'Affecter et placer ':pending?'Replacer ':'Placer ')+p.name+' sur la page '+page;
+        const info=[euros(p.price),p.priority&&p.priority!=='standard'?priorityNames[p.priority]:'',limited?'Hors sélection synchronisée':caption].filter(Boolean).join(' · ');
+        return '<div class="ed-item" data-presence="'+status+'" draggable="'+!disabled+'" data-from="'+esc(p.id)+'">'+
+          (image?'<img draggable="false" src="'+esc(image)+'" alt="">':'<span class="ed-icon">◇</span>')+
+          '<div><b>'+esc(p.name)+'</b><small>'+esc(info)+'</small></div>'+
+          (disabled?'':action('place',outside?'Affecter':'+','data-product="'+esc(p.id)+'" title="'+esc(title)+'" aria-label="'+esc(title)+'"'))+'</div>';
+      }
+      function imageBin() {
+        const assets=[],seen=new Set();
+        for(const p of products)visuals(s,p).forEach((a,i)=>{if(!seen.has(a.url)){seen.add(a.url);assets.push({...a,product:p.id,index:i});}});
+        return '<div class="ed-count">'+assets.length+' visuels · Placer une image seule ne coche pas le produit.</div><div class="ed-bin">'+assets.map(a=>'<div class="ed-item" draggable="'+!locked+'" data-from="'+esc(a.product)+'" data-index="'+a.index+'"><img draggable="false" src="'+esc(a.url)+'" alt=""><div><b>'+esc(a.label)+'</b></div>'+(locked?'':action('image','+','data-product="'+esc(a.product)+'" data-index="'+a.index+'" aria-label="Placer le visuel '+esc(a.label)+'"'))+'</div>').join('')+'</div>';
+      }
+      return properties(v,selected)+'<div class="ed-prop-head"><h3>Chutier</h3>'+
+        link(route('supports',{vue:'matrice',support:x.id}),'Matrice','quiet')+'</div>'+
+        '<div class="ed-bank-switch">'+[['products','Produits'],['images','Visuels']].map(([k,l])=>action('bank',l,'aria-pressed="'+(bank===k)+'" data-bank="'+k+'"')).join('')+'</div>'+
+        field('Rayon','<select data-filter="rayon">'+option('','Tous les rayons',rayon)+depts.map(d=>option(d,d,rayon)).join('')+'</select>')+
         field('Famille','<select data-filter="category">'+option('','Toutes les familles',category)+families.map(d=>option(d,d,category)).join('')+'</select>')+
         field('Rechercher un produit','<input type="search" data-filter="search" value="'+esc(filter)+'" placeholder="Nom ou référence">')+
-        (bank==='images'?'<div class="ed-count">'+assets.length+' visuels</div><div class="ed-bin">'+assets.map(a=>'<div class="ed-item" draggable="'+!locked+'" data-from="'+esc(a.product)+'" data-index="'+a.index+'"><img draggable="false" src="'+esc(a.url)+'" alt=""><div><b>'+esc(a.label)+'</b></div>'+(locked?'':action('image','+','data-product="'+esc(a.product)+'" data-index="'+a.index+'" aria-label="Placer le visuel '+esc(a.label)+'"'))+'</div>').join('')+'</div>':
-        '<label class="ed-check"><input type="checkbox" data-filter="free" '+(available?'checked':'')+'> Non placés uniquement</label><div class="ed-count">'+products.length+' produit'+(products.length>1?'s':'')+'</div>'+
-        '<div class="ed-bin">'+products.map(p=>{const b=plan.blocks.find(a=>a.id===p.id),im=photo(s,p);return '<div class="ed-item" draggable="'+!locked+'" data-from="'+esc(p.id)+'">'+
-          (im?'<img draggable="false" src="'+esc(im)+'" alt="">':'<span class="ed-icon">◇</span>')+'<div><b>'+esc(p.name)+'</b><small>'+esc(euros(p.price))+(p.priority && p.priority!=='standard'?' · '+priorityNames[p.priority]:'')+' · '+(b?'Page '+b.page:'Non placé')+'</small></div>'+
-          (locked?'':action('place','+','data-product="'+esc(p.id)+'" title="Placer sur la page '+page+'" aria-label="Placer '+esc(p.name)+' sur la page '+page+'"'))+'</div>'}).join('')+(products.length?'':'<p>Aucun produit pour ces filtres.</p>')+'</div>')+
-        (!locked?action('text','Ajouter un bloc texte'):'')+
-        (selected&&!locked?'<form class="ed-properties" data-edform="box"><h3>Bloc sélectionné</h3><p>'+esc(selected.name)+'</p>'+
-          (selected.kind==='text'?field('Texte','<input name="text" required maxlength="220" value="'+esc(selected.name)+'">'):'')+
-          '<div class="ed-coords">'+[['x','Gauche'],['y','Haut'],['w','Largeur'],['h','Hauteur']].map(([k,l])=>field(l+' (%)','<input type="number" step="0.01" min="0" max="100" required name="'+k+'" value="'+round(selected[k])+'">')).join('')+'</div><button class="ed-btn">Appliquer</button>'+action('remove','Retirer de la page')+'</form>':'');
+        (bank==='images'?imageBin():
+          field('Affectation','<select data-filter="presence">'+[['','Tous les produits'],['pending','À replacer'],['placed','Placés'],['outside','Hors support']].map(([k,l])=>option(k,l,presence)).join('')+'</select>')+
+          '<div class="ed-count">'+products.length+' produit'+(products.length>1?'s':'')+
+          (!locked&&products.some(p=>kind(p)==='outside')?' · Ajouter un produit hors support coche sa case dans la matrice.':'')+'</div>'+
+          '<div class="ed-bin">'+products.map(productItem).join('')+(products.length?'':'<p>Aucun produit pour ces filtres.</p>')+'</div>')+
+        (!locked?action('text','Ajouter un bloc texte'):'');
     }
     const threads=(x.comments||[]).filter(c=>c.revision===rev&&c.page===page);
     const filtered=threads.filter(c=>filterNotes==='all'||(filterNotes==='done')===c.resolved);
@@ -91,7 +162,7 @@ export function editorController({context,save,api,notify,render}) {
     if(id!==last){if(mode==='fer'){
       const ids=new Set(plan.blocks.filter(b=>b.page===page&&b.kind==='product').map(b=>b.id));
       const rayons=[...new Set(s.products.filter(p=>ids.has(p.id)).map(p=>p.rayon||'Sans rayon'))];
-      rayon=rayons.length===1?rayons[0]:'';category='';filter='';
+      rayon=rayons.length===1&&!x.unplaced?.length?rayons[0]:'';category='';filter='';presence='';
     }selection='';note='';reply='';anchor=null;activeThread='';invite='';draftId='';replyId='';last=id;}
     const source=sourceCatalogue(s,x), editing=mode==='fer', preview=mode==='apercu';
     const versions=mode==='bat'?pdfProofs(x):[];
@@ -100,18 +171,22 @@ export function editorController({context,save,api,notify,render}) {
     const pins=editing||preview?'':threads.filter(c=>c.page===page).map(c=>'<button class="ed-pin '+(c.resolved?'resolved ':'')+(activeThread===c.id?'active':'')+'" style="left:'+c.x+'%;top:'+c.y+'%" data-ed="focus" data-id="'+esc(c.id)+'" aria-label="Commentaire '+((x.comments||[]).indexOf(c)+1)+'">'+((x.comments||[]).indexOf(c)+1)+'</button>').join('');
     const sourceLabel=mode==='bat' && plan?'PDF déposé · BAT '+plan.round:'Composition Studio';
     const correction=mode==='bat' && !reviewer && x.state==='En corrections' && x.history?.findLast(h=>h.decision==='En corrections')?.comment;
+    const issue=compositionBlocker(x);
+    const sourceMode=x.posterSource?.mode==='sync'?'Synchronisation active':'Copie initiale indépendante';
     const posters=editing && !s.op.closed && canDerivePosters(s,x) && posterOffers(s,x,page).length ?
       btn('derive-posters','Décliner en affiches A1',x.id+'|'+page,'ed-btn') : '';
     const toolbar=editing?(source || isDigitalCatalogue(x) || x.pages>1 ? link(url(v,'apercu',page),productionLabels.apercu,'quiet'):'')+posters+
-      (!locked?action('brief',x.layoutBrief?'Actualiser le brief':'Transmettre le brief'):''):
+      (!s.op.closed&&x.products.length&&!x.syncConflict?btn('creative-selection','Exporter pour Creative',x.id,'ed-btn'):'')+
+      (!locked?action('brief',x.layoutBrief?'Actualiser le brief':'Transmettre le brief',issue?'disabled':''):''):
       preview?link(url(v,'fer',page),'Revenir à la composition','quiet'):mode==='bat'?reviewActions(v,action):'';
     return '<section class="ed-work'+(x.posterSource?' ed-poster':'')+'" aria-label="'+productionLabels[mode]+'"><header class="ed-header"><div>'+
       (!reviewer?link(route('production',{id:x.id,page}),'← Dossier du support','quiet'):'<small>Accès relecteur</small>')+
-      (!reviewer&&x.posterSource?link(route('production',{id:x.posterSource.id,atelier:'fer',page:x.posterSource.page}),'Catalogue · page '+x.posterSource.page,'quiet'):'')+
+      (!reviewer&&x.posterSource?'<div class="ed-source-mode">'+link(route('production',{id:x.posterSource.id,atelier:'fer',page:x.posterSource.page}),'Catalogue · page '+x.posterSource.page,'quiet')+
+        '<span>'+sourceMode+'</span>'+(x.posterSource.mode==='sync'&&!s.op.closed&&editing?btn('detachPoster','Dissocier',x.id,'ed-btn'):'')+'</div>':'')+
       '<h1>'+esc(productionSupportName(s,x))+'</h1><p>'+esc(s.op.title)+(plan?' · '+plan.pages+' page'+(plan.pages>1?'s':''):'')+' · '+esc(x.state)+'</p>'+
       '<p class="ed-version-context">'+esc(versionContext(s,x,versionProof))+'</p></div><div class="ed-tools">'+
       StudioNavigation.focusButton()+toolbar+'</div></header>'+(!reviewer?timeline(v):'')+
-      (mode==='bat'?briefDetails(v,action):'')+
+      placementNotice(v,issue)+(mode==='bat'?briefDetails(v,action):'')+
       (!plan?stageContent(v,source):
       (correction?'<div class="ed-review-message">Nouvelle version demandée · '+esc(correction)+'</div>':'')+
       (invite?'<div class="ed-share">'+field('Lien de relecture de ce support','<input readonly data-invite value="'+esc(invite)+'">')+action('copy','Copier le lien')+'</div>':'')+
@@ -142,8 +217,13 @@ export function editorController({context,save,api,notify,render}) {
     if(v.locked)return;
     const prior=v.plan.blocks.find(b=>b.id===id);
     const w=prior?.w||40,h=prior?.h||27;
-    const box={block:id,step:'place',page,w:round(w),h:round(h),x:round(clamp(pos.x,0,100-round(w))),y:round(clamp(pos.y,0,100-round(h)))};
-    if(await write(v,'layout',box)) {selection=id;redraw();notify('Placement enregistré sur la page '+page+'.');}
+    const initial={block:id,step:'place',page,w:round(w),h:round(h),x:round(clamp(pos?.x??prior?.x??4,0,100-round(w))),y:round(clamp(pos?.y??prior?.y??7,0,100-round(h)))};
+    const box=pos?initial:freeSlot(v,initial);
+    if(!box){notify('Pas de place libre pour ce bloc. Redimensionnez un produit ou faites-le glisser à l’emplacement voulu.');return;}
+    if(await write(v,'layout',box)) {
+      selection=id;redraw();
+      notify(v.x.products.includes(id)?'Placement enregistré sur la page '+page+'.':'Produit coché dans la matrice et placé en page '+page+'.');
+    }
   }
   async function placeImage(v,product,index,pos,page=v.page){
     const block='img-'+crypto.randomUUID();
@@ -159,11 +239,19 @@ export function editorController({context,save,api,notify,render}) {
   });
   document.addEventListener('change',e=>{const v=current(),k=e.target.dataset.filter;if(!v||!k)return;
     if(k==='revision'){location.hash=url(v,'bat',v.page,e.target.value);return;}
-    if(k==='free')available=e.target.checked;if(k==='rayon'){rayon=e.target.value;category='';}if(k==='category')category=e.target.value;if(k==='notes')filterNotes=e.target.value;if(k!=='search')showPanel();
+    if(k==='presence')presence=e.target.value;if(k==='rayon'){rayon=e.target.value;category='';}if(k==='category')category=e.target.value;if(k==='notes')filterNotes=e.target.value;if(k!=='search')showPanel();
   });
-  document.addEventListener('dragstart',e=>{const t=e.target.closest('[data-from]');if(!t)return;e.dataTransfer.setData('application/x-studio-product',t.dataset.from);if(t.dataset.index!==undefined)e.dataTransfer.setData('application/x-studio-media',t.dataset.index);e.dataTransfer.effectAllowed='move';});
+  document.addEventListener('dragstart',e=>{const t=e.target.closest('[data-from]');if(!t||!t.draggable)return;e.dataTransfer.setData('application/x-studio-product',t.dataset.from);if(t.dataset.index!==undefined)e.dataTransfer.setData('application/x-studio-media',t.dataset.index);e.dataTransfer.effectAllowed='move';});
   document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('application/x-studio-product')&&e.target.closest('.ed-paper,.ed-thumb')){e.preventDefault();e.dataTransfer.dropEffect='move';}});
-  document.addEventListener('drop',async e=>{const v=current(),t=e.target.closest('.ed-paper,.ed-thumb'),id=e.dataTransfer.getData('application/x-studio-product');if(!v||v.mode!=='fer'||!t||!id)return;e.preventDefault();const dest=t.matches('.ed-thumb')?Number(new URLSearchParams(t.hash.split('?')[1]).get('page')):v.page;const pos=t.matches('.ed-paper')?point(e,t):{x:5,y:6};if(e.dataTransfer.types.includes('application/x-studio-media'))await placeImage(v,id,Number(e.dataTransfer.getData('application/x-studio-media')),pos,dest);else await place(v,id,pos,dest);});
+  document.addEventListener('drop',async e=>{
+    const v=current(),t=e.target.closest('.ed-paper,.ed-thumb'),id=e.dataTransfer.getData('application/x-studio-product');
+    if(!v||v.locked||v.mode!=='fer'||!t||!id)return;
+    e.preventDefault();
+    const dest=t.matches('.ed-thumb')?Number(new URLSearchParams(t.hash.split('?')[1]).get('page')):v.page;
+    const pos=t.matches('.ed-paper')?point(e,t):null;
+    if(e.dataTransfer.types.includes('application/x-studio-media'))await placeImage(v,id,Number(e.dataTransfer.getData('application/x-studio-media')),pos||{x:5,y:6},dest);
+    else await place(v,id,pos,dest);
+  });
   document.addEventListener('pointerdown',e=>{
     const v=current(),paper=e.target.closest('.ed-paper');if(!v||!paper||v.locked||e.target.closest('[data-ed]')||e.button!==0)return;
     const pt=point(e,paper);
@@ -183,9 +271,16 @@ export function editorController({context,save,api,notify,render}) {
   document.addEventListener('pointerup',async e=>{if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;
     const dest=document.elementFromPoint(e.clientX,e.clientY)?.closest('.ed-thumb');
     if(dest){const page=Number(new URLSearchParams(dest.hash.split('?')[1]).get('page'));
-      if(page!==d.v.page){if(await write(d.v,'layout',{step:'place',...payload(d.b),page}))location.hash=url(d.v,'fer',page);return;}}
+      if(page!==d.v.page){
+        const values={...payload(d.b),page};
+        const box=d.b.kind==='product'?freeSlot(d.v,values):values;
+        if(!box){notify('Pas de place libre sur cette page. Choisissez un autre emplacement.');redraw();return;}
+        if(await write(d.v,'layout',{step:'place',...box}))location.hash=url(d.v,'fer',page);
+        return;
+      }}
     if(['x','y','w','h'].some(k=>Math.abs(d.box[k]-d.b[k])>.04))await write(d.v,'layout',{step:'place',...payload(d.box)});
     redraw();
+    document.querySelector('.ed-side')?.scrollTo(0,0);
   });
   document.addEventListener('click',async e=>{
     const b=e.target.closest('[data-ed]'),v=current();if(!b||!v)return;
@@ -193,11 +288,32 @@ export function editorController({context,save,api,notify,render}) {
     try{
       if(['zoom-in','zoom-out','fit'].includes(k)){zoom=k==='fit'?1:clamp(zoom+(k==='zoom-in'?0.25:-0.25),.5,2.5);redraw();return;}
       if(k==='bank'){bank=b.dataset.bank;showPanel();return;}
+      if(k==='clear'){selection='';redraw();return;}
+      if(k==='pending'){
+        selection='';bank='products';presence='pending';rayon='';category='';filter='';redraw();
+        const side=document.querySelector('.ed-side');
+        side.scrollTop=0;side.querySelector('.ed-bin').scrollTop=0;
+        (side.querySelector('[data-ed="place"]')||side.querySelector('[data-filter="presence"]')).focus();
+        return;
+      }
       if(k==='image')return await placeImage(v,b.dataset.product,Number(b.dataset.index),{x:5,y:6});
-      if(k==='place')return await place(v,b.dataset.product,{x:5,y:6});
+      if(k==='place')return await place(v,b.dataset.product);
       if(k==='page'){if(await write(v,'layout',{step:'page'}))location.hash=url(v,'fer',v.x.pages+1);return;}
       if(k==='text'){const block='txt-'+crypto.randomUUID();if(await write(v,'layout',{step:'text',block,text:'Votre texte',page:v.page,x:8,y:8,w:55,h:12})){selection=block;redraw();const input=document.querySelector('.ed-properties input[name="text"]');input?.focus();input?.select();}return;}
-      if(k==='remove'){if(await write(v,'layout',{step:'remove',block:selection})){selection='';redraw();}return;}
+      if(k==='remove'||k==='unplace'){
+        const block=v.plan.blocks.find(row=>row.id===selection);
+        if(!block||v.locked)return;
+        if(await write(v,'layout',{step:k,block:selection})){
+          if(k==='unplace'){
+            bank='products';presence='pending';rayon='';category='';filter='';
+            notify('Produit à replacer. Son affectation est conservée.');
+          }else if(block.kind==='product')notify('Produit retiré de ce support dans la matrice.');
+          selection='';redraw();
+          document.querySelector('.ed-side')?.scrollTo(0,0);
+          document.querySelector('.ed-bin')?.scrollTo(0,0);
+        }
+        return;
+      }
       if(k==='brief'){
         if(await write(v,'submitBrief',{})){notify('Le brief est disponible dans le dossier.');location.hash=url(v,'bat',1)+'&brief=1';}return;
       }
@@ -218,10 +334,19 @@ export function editorController({context,save,api,notify,render}) {
   document.addEventListener('submit',async e=>{
     const form=e.target.closest('[data-edform]'),v=current();if(!form||!v)return;e.preventDefault();
     const data=new FormData(form),type=form.dataset.edform;
-    if(type==='box'){const b=v.plan.blocks.find(b=>b.id===selection);if(!b)return;const values=payload(b);
+    if(type==='box'){const b=v.plan.blocks.find(b=>b.id===selection);if(!b)return;let values=payload(b);
       for(const k of ['x','y','w','h'])values[k]=Number(data.get(k));
       if(data.has('text'))values.text=data.get('text');
-      if(await write(v,'layout',{step:'place',...values}))redraw();return;}
+      if(data.has('page'))values.page=Number(data.get('page'));
+      if(values.page!==v.page && b.kind==='product' && values.x===round(b.x) && values.y===round(b.y)){
+        values=freeSlot(v,values);
+        if(!values){notify('Pas de place libre sur cette page. Choisissez un autre emplacement.');return;}
+      }
+      if(await write(v,'layout',{step:'place',...values})){
+        if(values.page!==v.page)location.hash=url(v,'fer',values.page);
+        else redraw();
+      }
+      return;}
     if(type==='note' && document.querySelector('.ed-paper')?.dataset.proofReady!=='true'){notify('Attendez l’affichage du PDF pour commenter.');return;}
     if(!author.trim()){notify('Indiquez votre signature.');document.querySelector('[data-draft="author"]')?.focus();return;}
     const add=type==='note',sent=await write(v,'annotation',{step:add?'add':'reply',page:v.page,revision:v.rev,author:author.trim(),text:(add?note:reply).trim(),noteId:add?(draftId||=crypto.randomUUID()):activeThread,...(add?(anchor||{x:50,y:50}):{replyId:replyId||=crypto.randomUUID()})});

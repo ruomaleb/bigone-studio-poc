@@ -1,15 +1,19 @@
+import {creativeSelection} from './creative-selection.mjs?v=20261214.1';
+import {downloadBlob} from './kit-export.mjs?v=20261214.1';
+import {promoProducts} from '../server/promo-flows.mjs?v=20261214.1';
+import {compositionBlocker} from '../server/edition.mjs?v=20261214.1';
 import {isSupportTypology, supportTypologies} from '../server/support-typologies.mjs?v=20261129.9';
-import {supportMatrix,assignmentChanges} from './support-matrix.mjs?v=20261129.9';
-import {kitOptions} from '../server/kit.mjs?v=20261129.3';
+import {supportMatrix,assignmentChanges,updateMatrixPreview,downloadMatrixChanges} from './support-matrix.mjs?v=20261214.1';
+import {kitColumns} from '../server/kit.mjs?v=20261214.1';
 import {operationCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 import {isBricoDemo,versionLabel,versionOptions} from '../server/brico.mjs?v=20261129.3';
-import {shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261129.3';
-import {monitor} from './monitor.mjs?v=20261130.5';
-import {openCataloguePreview} from './catalogue-preview.mjs?v=20261130.5';
-import {editorController} from './editor.mjs?v=20261129.9';
-import {productionLabels,productionRoute} from './production-steps.mjs?v=20261129.7';
+import {shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261214.1';
+import {monitor} from './monitor.mjs?v=20261214.1';
+import {openCataloguePreview} from './catalogue-preview.mjs?v=20261214.1';
+import {editorController} from './editor.mjs?v=20261214.1';
+import {productionLabels,productionRoute} from './production-steps.mjs?v=20261214.1';
 import {countPdfPages} from './proof-file.mjs?v=20261129.5';
-import {nextRound,pdfLimit,pdfProofs,posterOffers} from '../server/edition.mjs?v=20261129.9';
+import {nextRound,pdfLimit,pdfProofs,posterOffers} from '../server/edition.mjs?v=20261214.1';
 import {axes, matches, targetPlan, participantsOf, projectCatalog} from '../server/targeting.mjs';
 import {
   blank,
@@ -19,7 +23,7 @@ import {
   impactedVersions,
   commonPlan,
   localVariantPrices
-} from '../server/model.mjs?v=20261129.9';
+} from '../server/model.mjs?v=20261214.1';
 import {
   esc,
   info,
@@ -38,10 +42,10 @@ import {
   checks,
   filterStores,
   euros
-} from './views.mjs?v=20261129.9';
+} from './views.mjs?v=20261214.1';
 import {
   setupChat
-} from './chat.mjs?v=20261129.3';
+} from './chat.mjs?v=20261214.1';
 const apiRoot = 'https://bigone-studio-operations.github-46e.workers.dev';
 const $ = s => document.querySelector(s),
   params = new URLSearchParams(location.search);
@@ -160,7 +164,7 @@ function operationRecord() {
   const s = ctx.state;
   const pieces = s.supports.filter(x => x.products.includes(p.id)).map(x => ({
     name: x.name,
-    detail: [x.pages > 1 ? 'Page ' + pageFor(x, p) : '', x.state].filter(Boolean).join(' · '),
+    detail: [!pageFor(x,p)?'À placer':x.pages > 1 ? 'Page ' + pageFor(x, p) : '', x.review?'À revoir':x.state].filter(Boolean).join(' · '),
     href: route('production', {
       id: x.id,
       ...(x.pages > 1 ? {
@@ -168,14 +172,16 @@ function operationRecord() {
       } : {})
     })
   }));
-  if(s.kit?.product===p.id)pieces.push({name:kitOptions(s).name,detail:'Carré et vertical',href:route('production',{vue:'kit'})});
+  for(const column of kitColumns(s).filter(c=>c.products.includes(p.id))){
+    pieces.push({name:column.name,detail:column.state||'Atelier digital',href:route('production',{vue:'kit',format:column.kitFormat})});
+  }
   const {source}=operationCatalogue(s)||{};
   if(source?.homeOffers?.includes(p.id)){
     for(const [edition,name,version] of source.editions||[]){
-      if(p.versions.includes(version))pieces.push({name:'Accueil E-catalogue · '+name,detail:'Visuel de l’édition '+edition,href:route('flux',{vue:'visuels',edition})});
+      if(promoProducts(s,version,'BigOne').some(item=>item.id===p.id))pieces.push({name:'Accueil E-catalogue · '+name,detail:'Visuel de l’édition '+edition,href:route('flux',{vue:'visuels',edition})});
     }
   }
-  const exports = s.flows.filter(f => p.versions.includes(f.v)).map(f => ({
+  const exports = s.flows.filter(f => promoProducts(s,f.v,f.name).some(item=>item.id===p.id)).map(f => ({
     name: f.name,
     detail: 'Flux · ' + versionLabel(s,f.v) + ' · ' + f.stage,
     href: route('flux', {
@@ -316,11 +322,11 @@ function dossierHeader(){
     for(const flow of state.flows.filter(f=>f.review||f.stage==='À corriger')){
       alerts.push({label:'Flux à vérifier',detail:flow.name,href:route('flux',{id:flow.id}),urgent:true});
     }
-    for(const support of state.supports.filter(x=>x.state==='En revue'||x.state==='En corrections'||x.review)){
+    for(const support of state.supports.filter(x=>x.state==='En revue'||x.state==='En corrections'||x.review||compositionBlocker(x))){
       const proofs=pdfProofs(support);
-      const label=support.state==='En revue'&&!support.review?'BAT à relire':'Support à revoir';
+      const label=compositionBlocker(support)?'Composition à vérifier':support.state==='En revue'&&!support.review?'BAT à relire':'Support à revoir';
       alerts.push({label,detail:productionSupportName(state,support),
-        href:proofs.length?productionRoute(support,'bat'):route('production',{id:support.id})});
+        href:productionRoute(support,compositionBlocker(support)?'fer':proofs.length?'bat':'suivi')});
     }
     const waiting=state.engagementsOpened?filterStores(state,'attente').length:0;
     if(waiting)alerts.push({label:waiting===1?'1 engagement en attente':waiting+' engagements en attente',
@@ -500,8 +506,31 @@ async function perform(a, id) {
     if (!matrixSaving && matrixDraft.size) {matrixDraft.clear();render();}
     return;
   }
-  if (a === 'retry') return dossierMenu(current().page);
-init();
+  if (a === 'retry') return init();
+  if (a === 'export-matrix') return downloadMatrixChanges(s,matrixDraft);
+  if (a === 'detachPoster') return modal('Dissocier les affiches',
+    '<p>La sélection actuelle et la composition sont conservées. Les prochains changements de la page source n’auront plus d’effet sur ces affiches.</p>',
+    ()=>save('detachPoster',{id}),'Dissocier');
+  if (a === 'allowEmpty') return modal('Continuer sans produit',
+    '<p>Le support reste actif sans offre. Contrôlez les textes et les images avant de transmettre le brief.</p>',
+    ()=>save('allowEmpty',{id}),'Confirmer le support sans produit');
+  if (a === 'creative-selection') {
+    if(matrixDraft.size || matrixSaving)throw Error('Enregistrez les affectations avant de préparer la sélection Creative.');
+    const x=s.supports.find(item=>item.id===id);
+    if(!x)throw Error('Support introuvable.');
+    return modal('Exporter pour Creative','<p><strong>'+esc(productionSupportName(s,x))+'</strong> · '+x.products.length+
+      ' référence'+(x.products.length>1?'s':'')+' · Prix nationaux TTC</p>'+
+      '<p>Dans <a href="https://bigone-creative.nanotinno.chatgpt.site/" target="_blank" rel="noopener noreferrer">BigOne Creative ↗</a>, ouvrez Produits PIM → Importer un catalogue et sélectionnez le fichier JSON.</p>'+
+      '<p>Pour actualiser une création, cochez « Remplacer le catalogue de cette création ». Contrôlez ensuite les textes, les visuels et les calques liés aux références retirées.</p>'+
+      '<p class="sub">Seule la sélection enregistrée de ce support est exportée. Aucun envoi automatique ni validation du BAT.</p>',
+      async()=>{
+        const fresh=await api('/read');
+        if(fresh.revision!==ctx.revision){ctx=fresh;render();throw Error('Dossier actualisé. Fermez puis vérifiez la sélection avant de réessayer.');}
+        const {name,blob}=creativeSelection(fresh.state,x);
+        downloadBlob(blob,name);
+        notify('Sélection prête à importer dans Creative.');
+      },'Télécharger la sélection');
+  }
   if (a === 'edit-info') return formInfo();
   if (a === 'open-engagements') {
     await save('openEngagements',{});
@@ -589,10 +618,12 @@ init();
     if(!source)throw Error('Catalogue introuvable.');
     const options=posterOffers(s,source,page).map(x=>[x.id,x.name]);
     return modal('Décliner en affiches A1', '<p>Une affiche par produit, avec son visuel, son prix et les dates de l’opération.</p>'+
+      sel('mode','Lien avec la page source',[['copy','Copie initiale · indépendante'],['sync','Synchroniser les produits choisis']],'copy')+
+      '<p class="sub">En mode synchronisé, les références choisies suivent leur présence sur cette page. Les autres produits ajoutés à la page restent indépendants.</p>'+
       '<fieldset><legend>Produits de la page '+page+' · 3 maximum</legend>'+checks('products',options,options.slice(0,3).map(([id])=>id))+'</fieldset>',async form=>{
-      const products=form.getAll('products');
-      await save('derivePosters',{id:sourceId,page,products},false);
-      const result=ctx.state.supports.find(x=>x.posterSource?.id===sourceId && x.posterSource.page===page &&
+      const products=form.getAll('products'),mode=form.get('mode');
+      await save('derivePosters',{id:sourceId,page,products,mode},false);
+      const result=ctx.state.supports.find(x=>x.posterSource?.id===sourceId && (x.posterSource.mode||'copy')===mode && x.posterSource.page===page &&
         x.posterSource.products.length===products.length && x.posterSource.products.every(id=>products.includes(id)));
       location.hash=productionRoute(result,'fer',1);
     },'Créer les affiches');
@@ -654,7 +685,7 @@ init();
     const [sid, store] = id.split('|');
     const support = s.supports.find(x => x.id === sid),
       prices = localVariantPrices(s, support, store);
-    const details = s.products.filter(p => Object.hasOwn(prices, p.id)).map(p => '<li>' + esc(p.name) + ' · page ' + pageFor(support, p) + ' · ' + esc(euros(p
+    const details = s.products.filter(p => Object.hasOwn(prices, p.id)).map(p => '<li>' + esc(p.name) + (pageFor(support,p)?' · page '+pageFor(support,p):' · à placer') + ' · ' + esc(euros(p
       .price)) + ' national → ' + esc(euros(prices[p.id])) + ' local TTC</li>').join('');
     return modal('Valider la variante locale', '<p>' + esc(s.stores.find(t => t.id === store).name) + ' · ' + esc(support.name) + ' · ' + esc(s.replies[store]
       .v) + '</p><ul>' + details + '</ul>', () => save('support', {
@@ -790,8 +821,7 @@ document.addEventListener('change', async e => {
     const {assignment,saved} = e.target.dataset;
     if (e.target.checked === (saved === '1')) matrixDraft.delete(assignment);
     else matrixDraft.set(assignment,e.target.checked);
-    $('#support-matrix button[type=submit]').disabled = !matrixDraft.size;
-    $('#support-matrix-status').textContent = matrixDraft.size ? matrixDraft.size+' modification'+(matrixDraft.size===1?'':'s')+' à enregistrer' : '';
+    updateMatrixPreview(ctx.state,matrixDraft,e.target);
     return;
   }
   const n = e.target.name;
@@ -859,7 +889,9 @@ document.addEventListener('submit', async e => {
       matrixDraft.clear();
       notify('Affectations enregistrées.');
     } catch (error) {
-      notify(error.message);
+      // Never replay another editor's superseded checkbox changes silently.
+      if(error.status===409)matrixDraft.clear();
+      notify(error.status===409?'Dossier modifié ailleurs. Matrice actualisée, vérifiez les coches avant de recommencer.':error.message);
     } finally {
       matrixSaving = false;
       render();
@@ -924,8 +956,7 @@ document.addEventListener('submit', async e => {
   };
   if (removed.length) return modal('Impact sur les versions', '<p>Versions retirées · ' + esc(removed.join(', ')) + '</p><p>Participants concernés · ' + esc(s
       .stores.filter(t => t.targeted!==false && removed.includes(s.replies[t.id]?.v || t.assigned)).length) + '</p><p>Supports à revoir · ' +
-    esc(s.supports.filter(y => y.products.includes(id) && impactedVersions(p, data).some(v => inScope(y, v))).map(y => y.name + ' · page ' + pageFor(y,
-      p)).join(', ') || 'aucun') + '</p>', apply,
+    esc(s.supports.filter(y => y.products.includes(id) && impactedVersions(p, data).some(v => inScope(y, v))).map(y => productionSupportName(s,y)+(pageFor(y,p)?' · page '+pageFor(y,p):' · à placer')).join(', ') || 'aucun') + '</p>', apply,
     'Confirmer la modification');
   try {
     await apply()
@@ -1050,7 +1081,7 @@ async function updateReview(){
 setInterval(updateReview,6000);
 document.addEventListener('visibilitychange', async () => {
   if(editor.current()){await updateReview();return;}
-  if (ctx && !document.hidden && !pending && !$('#modal').open && !['participation', 'configurer', 'produits'].includes(current().page)) try {
+  if (ctx && !document.hidden && !pending && !matrixDraft.size && !$('#modal').open && !['participation', 'configurer', 'produits'].includes(current().page)) try {
     const fresh = await api('/read');
     if (fresh.revision > ctx.revision) {
       ctx = fresh;
