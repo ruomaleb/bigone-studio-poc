@@ -4,7 +4,7 @@ import {
   reviewChanges,
   eligible,
   totals
-} from './model.mjs';
+} from './model.mjs?v=20261214.1';
 const normalize = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export function dossierFacts(s, shop, question) {
   const q = normalize(question),
@@ -65,17 +65,17 @@ export function dossierFacts(s, shop, question) {
       const used = s.supports.filter(x => x.products.includes(p.id)).sort((a, b) => b.pages - a.pages);
       for (const support of used.slice(0, 3)) {
         const page = pageFor(support, p);
-        add(p.name + ' · ' + support.name + ' · page ' + page + '.', 'production?id=' + encodeURIComponent(support.id) + '&page=' + page, 'Ouvrir ' + support.name +
-          ' · page ' + page, true);
+        const position=page?' · page '+page:' · à placer';
+        add(p.name+' · '+support.name+position+'.','production?id='+encodeURIComponent(support.id)+(page?'&page='+page:'&atelier=fer'),'Ouvrir '+support.name+position,true);
       }
     }
   }
   for (const x of s.supports.slice(0, 12)) {
     const missing = s.products.filter(p => x.products.includes(p.id) && p.price === null);
-    add(x.name + ' · révision ' + x.revision + ' · ' + x.state + '. ' + (missing.length ? missing.map(p => p.name + ' : prix manquant' + ' page ' + pageFor(x, p))
+    add(x.name + ' · révision ' + x.revision + ' · ' + x.state + '. ' + (missing.length ? missing.map(p => p.name + ' : prix manquant' + (pageFor(x,p)?' page '+pageFor(x,p):' · à placer'))
       .join(
         ', ') + '.' : 'Aucun prix manquant sur ses produits.') + (x.review ? ' Revue requise.' : ''), 'production?id=' + encodeURIComponent(
-      x.id) + (missing[0] ? '&page=' + pageFor(x, missing[0]) : ''), 'Ouvrir ' + x.name + ' · BAT')
+      x.id) + (missing[0] && pageFor(x,missing[0]) ? '&page=' + pageFor(x, missing[0]) : ''), 'Ouvrir ' + x.name + ' · BAT')
   }
   for (const x of s.supports) {
     const changes = reviewChanges(s, x);

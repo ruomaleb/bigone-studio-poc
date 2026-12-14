@@ -1,5 +1,5 @@
-import {formats, currentProof, kitDemand, storeKits} from './kit.mjs';
-import {required} from './model.mjs';
+import {formats, currentProof, kitDemand, storeKits} from './kit.mjs?v=20261214.1';
+import {required} from './model.mjs?v=20261214.1';
 
 export async function storeRender(db,row,s,p) {
   const output=kitDemand(s).outputs.find(x=>x.signature===p.signature);
