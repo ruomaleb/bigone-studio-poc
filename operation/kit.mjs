@@ -1,6 +1,6 @@
 import {formats,kitDemand,currentProof,verifyFrame,kitOptions} from '../server/kit.mjs?v=20261214.1';
 import {blank} from '../server/model.mjs?v=20261214.1';
-import {esc,route,btn,link,card,tag,table,euros,field,sel,viewFilter} from './views.mjs?v=20261214.3';
+import {esc,route,btn,link,card,tag,table,euros,field,sel,viewFilter} from './views.mjs?v=20261214.4';
 import {drawOutput,encodeOutput,downloadBlob,fromBase64,archive} from './kit-export.mjs';
 
 const tr=(...cells)=>'<tr>'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>';

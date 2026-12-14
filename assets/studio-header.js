@@ -16,7 +16,7 @@ const StudioHeader = (() => {
   const esc = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const assistant = host.querySelector('.header-assistant');
   assistant.innerHTML = icon('spark')+'<span>Assistant</span>';
-  header.querySelector('.global-nav,#bar').insertAdjacentHTML('beforebegin',
+  host.insertAdjacentHTML('beforebegin',
     '<details class="header-popover header-organization" hidden><summary aria-label="Organisation" title="Changer d’organisation">'+
     '<span class="header-organization-mark" aria-hidden="true"></span><span class="header-organization-copy"><strong></strong><small></small></span>'+icon('chevron')+'</summary>'+
     '<section class="header-panel" aria-label="Sélecteur d’organisation"><label class="header-organization-search">'+icon('search')+
@@ -33,14 +33,12 @@ const StudioHeader = (() => {
   const organizationSummary = organization.querySelector('summary');
   const organizationSearch = organization.querySelector('input');
   const organizationList = organization.querySelector('.header-organization-list');
-  const organizationLogo = header.querySelector('a img').getAttribute('src');
   const actions = account.querySelector('.header-account-actions');
   let alertMarkup = '', accountMarkup = '', accessAction, signOutAction;
   let organizationModel, organizationItems=[], loadingOrganizations=false, organizationError=false;
 
   function organizationMark(name){
     if(!name)return icon('network');
-    if(StudioDirectory.organizationId(name)==='nanotera')return '<img src="'+esc(organizationLogo)+'" alt="" width="34" height="34">';
     return esc(name.split(/[\s.-]+/).filter(Boolean).slice(0,2).map(word=>word[0]).join('').toLocaleUpperCase('fr'));
   }
   function drawOrganizations(){

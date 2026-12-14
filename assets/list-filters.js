@@ -7,7 +7,7 @@ const filterLabels={
   identifiant:'Code point de vente',composition:'Composition',nature:'Type d’activité',suivi:'Suivi',priorite:'Priorité'
 };
 const sortLabels={
-  nom:'Nom (A à Z)',nomDesc:'Nom (Z à A)',prix:'Prix croissant',prixDesc:'Prix décroissant',
+  prochaines:'En cours d’abord',nom:'Nom (A à Z)',nomDesc:'Nom (Z à A)',prix:'Prix croissant',prixDesc:'Prix décroissant',
   debut:'Début le plus ancien',debutDesc:'Début le plus récent',date:'Échéance la plus proche',
   dateDesc:'Échéance la plus lointaine',revDesc:'Révision décroissante',code:'Code point de vente',
   recent:'Plus récent en premier',ancien:'Plus ancien en premier',groupe:'Par support',dossier:'Dossiers ouverts en premier',urgence:'Priorité puis échéance'
@@ -31,6 +31,11 @@ function facetLabel(key,value){
   return value;
 }
 function compareRows(a,b,sort){
+  if(sort==='prochaines'){
+    const rank={'En cours':0,'À venir':1,'Terminée':2};
+    const diff=(rank[a.periode]??3)-(rank[b.periode]??3);
+    return diff||compareRows(a,b,a.periode==='Terminée'?'debutDesc':'debut');
+  }
   if(['groupe','urgence','dossier'].includes(sort))return 0;
   const field=({prixDesc:'prix',debutDesc:'debut',dateDesc:'date',revDesc:'rev',nom:'name',nomDesc:'name',recent:'date',ancien:'date'})[sort]||sort;
   const x=a[field],y=b[field];
@@ -59,7 +64,7 @@ function filterList(rows,keys,sorts,{prefix='',searchKey='',query='',matches,ids
   const resetKeys=[...keys,'tri'].map(k=>prefix+k).concat(searchKey?[searchKey]:[]).join(' ');
   const changed=active.length>0||sort!==sorts[0]||!!query;
   const toolbar=`<div class="list-filters" role="group" aria-label="Filtres et tri"><div class="filters-heading"><strong>${uiIcon('filter')} Filtres et tri</strong><button type="button" class="filter-reset" data-reset-filters="${resetKeys}"${changed?'':' disabled'}>Effacer les filtres</button></div><div class="filter-fields">${controls}${select('tri','Trier par',sortChoices,sort===sorts[0]?'':sort)}</div></div>`;
-  return {visible,toolbar,changed,sort,count:`<p class="filter-count" role="status">${visible.length} sur ${rows.length}</p>`};
+  return {visible,toolbar,changed,sort,filtered:active.length+Number(sort!==sorts[0]),count:`<p class="filter-count" role="status">${visible.length} sur ${rows.length}</p>`};
 }
 function refreshFilteredView(control,resetKeys){
   const params=filterParams();

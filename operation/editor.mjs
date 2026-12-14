@@ -1,8 +1,8 @@
 import {sourceCatalogue,productFamily,isDigitalCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 import {mountProof,proofBytes} from './proof-file.mjs?v=20261129.5';
 import {compose,pdfProofs,photo,visuals,canDerivePosters,posterOffers,compositionBlocker} from '../server/edition.mjs?v=20261214.1';
-import {esc,euros,btn,link,route,priorityNames} from './views.mjs?v=20261214.3';
-import {productionLabels,productionRoute,productionStage,hasApprovedPdf,timeline,versionContext,briefDetails,briefDownload,stageContent,reviewActions} from './production-steps.mjs?v=20261214.3';
+import {esc,euros,btn,link,route,priorityNames} from './views.mjs?v=20261214.4';
+import {productionLabels,productionRoute,productionStage,hasApprovedPdf,timeline,versionContext,briefDetails,briefDownload,stageContent,reviewActions} from './production-steps.mjs?v=20261214.4';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const round=v=>Math.round(v*100)/100;
@@ -54,7 +54,7 @@ function properties(v,block) {
 }
 function placementNotice(v,issue) {
   const {x,mode,reviewer}=v;
-  if(mode==='bat'&&!issue&&(x.review||x.needsNewProof))return '<div class="ed-review-message" role="status">Cette épreuve doit être revue. La validation est suspendue.</div>';
+  if(mode==='bat'&&v.plan?.revision===x.revision&&!issue&&(x.review||x.needsNewProof))return '<div class="ed-review-message" role="status">Cette épreuve doit être revue. La validation est suspendue.</div>';
   if(!issue||reviewer)return '';
   const orphan=x.imageBlocks?.find(b=>b.productId&&!x.products.includes(b.productId));
   const fix=mode!=='fer'?link(productionRoute(x,'fer',orphan?.page||1),'Revoir la composition','quiet'):
@@ -126,40 +126,43 @@ export function editorController({context,save,api,notify,render}) {
       function imageBin() {
         const assets=[],seen=new Set();
         for(const p of products)visuals(s,p).forEach((a,i)=>{if(!seen.has(a.url)){seen.add(a.url);assets.push({...a,product:p.id,index:i});}});
-        return '<div class="ed-count">'+assets.length+' visuels · Placer une image seule ne coche pas le produit.</div><div class="ed-bin">'+assets.map(a=>'<div class="ed-item" draggable="'+!locked+'" data-from="'+esc(a.product)+'" data-index="'+a.index+'"><img draggable="false" src="'+esc(a.url)+'" alt=""><div><b>'+esc(a.label)+'</b></div>'+(locked?'':action('image','+','data-product="'+esc(a.product)+'" data-index="'+a.index+'" aria-label="Placer le visuel '+esc(a.label)+'"'))+'</div>').join('')+'</div>';
+        return '<div class="ed-count">'+assets.length+' visuels · Un visuel seul ne coche pas le produit.</div><div class="ed-bin">'+assets.map(a=>'<div class="ed-item" draggable="'+!locked+'" data-from="'+esc(a.product)+'" data-index="'+a.index+'"><img draggable="false" src="'+esc(a.url)+'" alt=""><div><b>'+esc(a.label)+'</b></div>'+(locked?'':action('image','+','data-product="'+esc(a.product)+'" data-index="'+a.index+'" aria-label="Placer le visuel '+esc(a.label)+'"'))+'</div>').join('')+'</div>';
       }
+      const filterSelect=(key,label,options)=>'<select aria-label="'+label+'" data-filter="'+key+'">'+options+'</select>';
+      const list=bank==='products'?products.map(productItem).join(''):'';
       return properties(v,selected)+'<div class="ed-prop-head"><h3>Chutier</h3>'+
         link(route('supports',{vue:'matrice',support:x.id}),'Matrice','quiet')+'</div>'+
         '<div class="ed-bank-switch">'+[['products','Produits'],['images','Visuels']].map(([k,l])=>action('bank',l,'aria-pressed="'+(bank===k)+'" data-bank="'+k+'"')).join('')+'</div>'+
-        field('Rayon','<select data-filter="rayon">'+option('','Tous les rayons',rayon)+depts.map(d=>option(d,d,rayon)).join('')+'</select>')+
-        field('Famille','<select data-filter="category">'+option('','Toutes les familles',category)+families.map(d=>option(d,d,category)).join('')+'</select>')+
-        field('Rechercher un produit','<input type="search" data-filter="search" value="'+esc(filter)+'" placeholder="Nom ou référence">')+
-        (bank==='images'?imageBin():
-          field('Affectation','<select data-filter="presence">'+[['','Tous les produits'],['pending','À replacer'],['placed','Placés'],['outside','Hors support']].map(([k,l])=>option(k,l,presence)).join('')+'</select>')+
-          '<div class="ed-count">'+products.length+' produit'+(products.length>1?'s':'')+
-          (!locked&&products.some(p=>kind(p)==='outside')?' · Ajouter un produit hors support coche sa case dans la matrice.':'')+'</div>'+
-          '<div class="ed-bin">'+products.map(productItem).join('')+(products.length?'':'<p>Aucun produit pour ces filtres.</p>')+'</div>')+
+        '<div class="ed-filters"><input type="search" data-filter="search" aria-label="Rechercher un produit" value="'+esc(filter)+'" placeholder="Nom ou référence">'+
+        filterSelect('rayon','Rayon',option('','Tous les rayons',rayon)+depts.map(d=>option(d,d,rayon)).join(''))+
+        filterSelect('category','Famille',option('','Toutes les familles',category)+families.map(d=>option(d,d,category)).join(''))+
+        (bank==='images'?'':filterSelect('presence','Affectation',[['','Tous les produits'],['pending','À replacer'],['placed','Placés'],['outside','Hors support']].map(([k,l])=>option(k,l,presence)).join('')))+
+        '</div>'+(bank==='images'?imageBin():
+          '<div class="ed-count" role="status">'+products.length+' produit'+(products.length>1?'s':'')+
+          (!locked&&products.some(p=>kind(p)==='outside')?' · Affecter coche le produit dans la matrice.':!locked&&products.length?' · Glissez un produit sur la page.':'')+'</div>'+
+          '<div class="ed-bin">'+(list||'<p>Aucun produit pour ces filtres.</p>')+'</div>')+
         (!locked?action('text','Ajouter un bloc texte'):'');
     }
     const threads=(x.comments||[]).filter(c=>c.revision===rev&&c.page===page);
     const filtered=threads.filter(c=>filterNotes==='all'||(filterNotes==='done')===c.resolved);
     const signed=field('Signature','<input name="author" data-draft="author" maxlength="60" value="'+esc(author)+'" placeholder="Votre nom" required>');
     const count=threads.filter(c=>!c.resolved).length;
-    return '<h3>Commentaires <small>'+threads.length+'</small></h3>'+field('Afficher','<select data-filter="notes">'+[['all','Tous les commentaires'],['open','À corriger'],['done','Résolus']].map(([v,l])=>option(v,l,filterNotes)).join('')+'</select>')+
+    return '<h3>Commentaires <small>Page '+page+'</small></h3>'+
       (!locked?'<form data-edform="note">'+signed+field('Correction demandée','<textarea data-draft="note" name="note" maxlength="1500" rows="3" required placeholder="Décrivez la correction à apporter…">'+esc(note)+'</textarea>')+
       '<div class="ed-anchor-label">'+(anchor?'Repère positionné sur la page':'Cliquez sur la page pour positionner le repère.')+'</div><button class="ed-btn ed-primary">'+(anchor?'Publier le commentaire':'Commenter la page')+'</button></form>':'')+
-      '<div class="ed-count">'+count+' à corriger · page '+page+'</div><div class="ed-threads">'+filtered.map(c=>{
+      (threads.length?'<div class="ed-count"><select data-filter="notes" aria-label="Afficher">'+[['all','Tous les commentaires ('+threads.length+')'],['open','À corriger ('+count+')'],['done','Résolus ('+(threads.length-count)+')']].map(([v,l])=>option(v,l,filterNotes)).join('')+'</select></div>':'')+
+      '<div class="ed-threads">'+filtered.map(c=>{
         const active=c.id===activeThread;
         return '<article class="ed-thread '+(active?'active':'')+'" data-thread="'+esc(c.id)+'"><button class="ed-thread-head" data-ed="focus" data-id="'+esc(c.id)+'"><b>'+((x.comments||[]).indexOf(c)+1)+' · '+esc(c.author)+'</b><span>'+ (c.resolved?'Résolu':'À corriger')+'</span></button><small>'+esc(time(c.at))+' · '+esc(c.actor)+'</small><p>'+esc(c.text)+'</p>'+
           c.replies.map(r=>'<div class="ed-response"><b>'+esc(r.author)+'</b> <small>'+esc(time(r.at))+'</small><p>'+esc(r.text)+'</p></div>').join('')+
           (!locked?'<div class="ed-thread-actions">'+action('reply','Répondre','data-id="'+esc(c.id)+'"')+(reviewer?'':action('resolve',c.resolved?'Rouvrir':'Marquer résolu','data-id="'+esc(c.id)+'"'))+'</div>':'')+
           (!locked&&active?'<form data-edform="reply">'+field('Réponse','<textarea name="response" data-draft="reply" required maxlength="1500">'+esc(reply)+'</textarea>')+'<button class="ed-btn">Publier la réponse</button></form>':'')+'</article>';
-      }).join('')+(filtered.length?'':'<p>Aucun commentaire dans cette sélection.</p>')+'</div>';
+      }).join('')+(filtered.length?'':threads.length?'<p>Aucun commentaire dans cette sélection.</p>':'<p>Aucun commentaire sur cette page.</p>')+'</div>';
   }
   function html(v) {
     const {x,s,mode,plan,page,reviewer,rev,locked}=v;
     const id=[context().workspace,x.id,mode,page,rev].join('/');
-    if(id!==last){if(mode==='fer'){
+    if(id!==last){filterNotes='all';if(mode==='fer'){
       const ids=new Set(plan.blocks.filter(b=>b.page===page&&b.kind==='product').map(b=>b.id));
       const rayons=[...new Set(s.products.filter(p=>ids.has(p.id)).map(p=>p.rayon||'Sans rayon'))];
       rayon=rayons.length===1&&!x.unplaced?.length?rayons[0]:'';category='';filter='';presence='';
@@ -169,37 +172,64 @@ export function editorController({context,save,api,notify,render}) {
     const versionProof=mode==='validation'?pdfProofs(x).at(-1):plan;
     const threads=(x.comments||[]).filter(c=>c.revision===rev);
     const pins=editing||preview?'':threads.filter(c=>c.page===page).map(c=>'<button class="ed-pin '+(c.resolved?'resolved ':'')+(activeThread===c.id?'active':'')+'" style="left:'+c.x+'%;top:'+c.y+'%" data-ed="focus" data-id="'+esc(c.id)+'" aria-label="Commentaire '+((x.comments||[]).indexOf(c)+1)+'">'+((x.comments||[]).indexOf(c)+1)+'</button>').join('');
-    const sourceLabel=mode==='bat' && plan?'PDF déposé · BAT '+plan.round:'Composition Studio';
+    const archive=mode==='bat' && plan && plan.revision!==x.revision;
+    const brief=mode==='bat'?briefDetails(v,action):'';
     const correction=mode==='bat' && !reviewer && x.state==='En corrections' && x.history?.findLast(h=>h.decision==='En corrections')?.comment;
     const issue=compositionBlocker(x);
     const sourceMode=x.posterSource?.mode==='sync'?'Synchronisation active':'Copie initiale indépendante';
     const posters=editing && !s.op.closed && canDerivePosters(s,x) && posterOffers(s,x,page).length ?
       btn('derive-posters','Décliner en affiches A1',x.id+'|'+page,'ed-btn') : '';
-    const toolbar=editing?(source || isDigitalCatalogue(x) || x.pages>1 ? link(url(v,'apercu',page),productionLabels.apercu,'quiet'):'')+posters+
+    const previewLink=editing && (source || isDigitalCatalogue(x) || x.pages>1)
+      ? link(url(v,'apercu',page),productionLabels.apercu,'quiet'):'';
+    const toolbar=editing?posters+
       (!s.op.closed&&x.products.length&&!x.syncConflict?btn('creative-selection','Exporter pour Creative',x.id,'ed-btn'):'')+
       (!locked?action('brief',x.layoutBrief?'Actualiser le brief':'Transmettre le brief',issue?'disabled':''):''):
       preview?link(url(v,'fer',page),'Revenir à la composition','quiet'):mode==='bat'?reviewActions(v,action):'';
-    return '<section class="ed-work'+(x.posterSource?' ed-poster':'')+'" aria-label="'+productionLabels[mode]+'"><header class="ed-header"><div>'+
-      (!reviewer?link(route('production',{id:x.id,page}),'← Dossier du support','quiet'):'<small>Accès relecteur</small>')+
+    const status=archive?'BAT '+plan.round+' archivé':x.state==='En revue'&&!pdfProofs(x).length?'Sans BAT':x.state;
+    const back=reviewer?'<small>Accès relecteur</small>':link(route('production',{id:x.id,page}),'← Dossier du support','quiet');
+    const header='<header class="ed-header"><div class="ed-heading">'+
+      '<div class="ed-context">'+back+'<span>'+esc(s.op.title)+'</span></div>'+
+      '<h1>'+esc(productionSupportName(s,x))+'</h1>'+
+      '<div class="ed-context"><span class="ed-version-context">'+esc(versionContext(s,x,versionProof))+'</span><span>'+esc(status)+'</span></div>'+
       (!reviewer&&x.posterSource?'<div class="ed-source-mode">'+link(route('production',{id:x.posterSource.id,atelier:'fer',page:x.posterSource.page}),'Catalogue · page '+x.posterSource.page,'quiet')+
         '<span>'+sourceMode+'</span>'+(x.posterSource.mode==='sync'&&!s.op.closed&&editing?btn('detachPoster','Dissocier',x.id,'ed-btn'):'')+'</div>':'')+
-      '<h1>'+esc(productionSupportName(s,x))+'</h1><p>'+esc(s.op.title)+(plan?' · '+plan.pages+' page'+(plan.pages>1?'s':''):'')+' · '+esc(x.state)+'</p>'+
-      '<p class="ed-version-context">'+esc(versionContext(s,x,versionProof))+'</p></div><div class="ed-tools">'+
-      StudioNavigation.focusButton()+toolbar+'</div></header>'+(!reviewer?timeline(v):'')+
-      placementNotice(v,issue)+(mode==='bat'?briefDetails(v,action):'')+
-      (!plan?stageContent(v,source):
+      '</div>'+(toolbar?'<div class="ed-tools">'+toolbar+'</div>':'')+'</header>';
+    const heading='<section class="ed-work'+(x.posterSource?' ed-poster':'')+'" aria-label="'+productionLabels[mode]+'">'+
+      header+(!reviewer?timeline(v):'')+placementNotice(v,issue);
+    if(!plan)return heading+stageContent(v,source)+brief+'</section>';
+    const turn=(target,text,label)=>target>0&&target<=plan.pages?
+      '<a class="ed-btn" aria-label="'+label+'" href="'+esc(url(v,mode,target,editing?null:rev))+'">'+text+'</a>':'';
+    const pageTitle=mode==='bat'?plan.attachment.name:pageLabel(source,page);
+    const openNotes=threads.filter(c=>!c.resolved).length;
+    const footer=mode==='bat'?
+      '<span>BAT '+plan.round+' · '+(locked?'Lecture seule':openNotes?openNotes+' à corriger':'Aucune correction en attente')+'</span>'+
+      (!reviewer?action('download-pdf','Télécharger le PDF'):''):
+      previewLink+(source?.pdf&&source.pages?.[page-1]?' <a href="'+esc(source.pdf)+'#page='+page+'" target="_blank" rel="noopener">PDF de référence ↗</a>':'');
+    return heading+brief+
       (correction?'<div class="ed-review-message">Nouvelle version demandée · '+esc(correction)+'</div>':'')+
       (invite?'<div class="ed-share">'+field('Lien de relecture de ce support','<input readonly data-invite value="'+esc(invite)+'">')+action('copy','Copier le lien')+'</div>':'')+
-      '<div class="ed-desk'+(preview?' ed-preview':'')+'"><aside class="ed-pages"><h3>Pages</h3><nav aria-label="Pages du support">'+Array.from({length:plan.pages},(_,i)=>{const n=i+1;return '<a class="ed-thumb" href="'+esc(url(v,mode,n,editing?null:rev))+'" '+(n===page?'aria-current="page"':'')+' aria-label="Page '+n+' · '+esc(pageLabel(source,n))+'"><span class="ed-mini" aria-hidden="true">'+visual(plan,source,n,'',true)+'</span><b>'+String(n).padStart(2,'0')+'</b><small>'+esc(pageLabel(source,n))+'</small>'+(mode==='bat'&&threads.some(c=>c.page===n&&!c.resolved)?'<span class="ed-note-count">'+threads.filter(c=>c.page===n&&!c.resolved).length+' à corriger</span>':'')+'</a>'}).join('')+'</nav>'+(editing&&!locked?action('page','Ajouter une page'):'')+'</aside>'+
-      '<section class="ed-stage"><div class="ed-stagebar"><strong>Page '+page+' <small>/ '+plan.pages+'</small></strong><span>'+esc(mode==='bat'?plan.attachment.name:pageLabel(source,page))+'</span>'+
-      (mode==='bat'?'<select aria-label="Version du BAT" data-filter="revision">'+versions.map(p=>option(p.revision,'BAT '+p.round,rev)).join('')+'</select>':'')+'<div class="ed-zoom">'+action('zoom-out','−','aria-label="Réduire le zoom"')+action('fit',Math.round(zoom*100)+' %','aria-label="Ajuster à la page"')+action('zoom-in','+','aria-label="Agrandir le zoom"')+'</div></div>'+
+      '<div class="ed-desk'+(preview?' ed-preview':'')+'"><aside class="ed-pages"><h3>Pages</h3><nav aria-label="Pages du support">'+Array.from({length:plan.pages},(_,i)=>{const n=i+1;return '<a class="ed-thumb" href="'+esc(url(v,mode,n,editing?null:rev))+'" '+(n===page?'aria-current="page"':'')+' aria-label="Page '+n+' · '+esc(pageLabel(source,n))+'"><span class="ed-mini" aria-hidden="true">'+visual(plan,source,n,'',true)+'</span><b>'+String(n).padStart(2,'0')+'</b><small>'+esc(pageLabel(source,n))+'</small>'+(mode==='bat'&&threads.some(c=>c.page===n&&!c.resolved)?'<span class="ed-note-count">'+threads.filter(c=>c.page===n&&!c.resolved).length+' à corriger</span>':'')+'</a>'}).join('')+'</nav>'+(editing&&!locked?action('page','Ajouter une page','aria-label="Ajouter une page"'):'')+'</aside>'+
+      '<section class="ed-stage"><div class="ed-stagebar"><div class="ed-pager">'+
+      turn(page-1,'‹','Page précédente')+'<strong>Page '+page+' <small>/ '+plan.pages+'</small></strong>'+turn(page+1,'›','Page suivante')+'</div>'+
+      '<span title="'+esc(pageTitle)+'">'+esc(pageTitle)+'</span>'+
+      (mode==='bat'?'<select aria-label="Version du BAT" data-filter="revision">'+versions.map(p=>option(p.revision,'BAT '+p.round,rev)).join('')+'</select>':'')+
+      '<div class="ed-zoom">'+action('zoom-out','−','aria-label="Réduire le zoom"')+action('fit',Math.round(zoom*100)+' %','aria-label="Ajuster à la page"')+action('zoom-in','+','aria-label="Agrandir le zoom"')+'</div>'+StudioNavigation.focusButton()+'</div>'+
       '<div class="ed-board" style="--ed-zoom:'+zoom+'"><div class="ed-paper '+(editing?'editing':preview?'previewing':'reviewing')+'" aria-label="Page de travail '+page+'" tabindex="0">'+visual(plan,source,page,editing?selection:'',false,editing&&!locked)+pins+
       (anchor&&mode==='bat'?'<span class="ed-pin draft" style="left:'+anchor.x+'%;top:'+anchor.y+'%">+</span>':'')+'</div></div>'+
-      '<footer>'+ (editing?'Glissez un produit sur la page. Sélectionnez un bloc pour le déplacer ou le redimensionner.':preview?'Aperçu de la composition':esc(sourceLabel)+' · '+(locked?'Consultation':'Cliquez sur la page pour ancrer une correction.'))+
-      (mode!=='bat'&&source?.pdf&&source.pages?.[page-1]?' <a href="'+esc(source.pdf)+'#page='+page+'" target="_blank" rel="noopener">PDF de référence ↗</a>':'')+'</footer></section>'+
-      (preview?'':'<aside class="ed-side">'+panel(v)+'</aside>')+'</div>')+'</section>';
+      (footer?'<footer>'+footer+'</footer>':'')+'</section>'+
+      (preview?'':'<aside class="ed-side">'+panel(v)+'</aside>')+'</div></section>';
   }
   function mounted(v){
+    const thumb=document.querySelector('.ed-thumb[aria-current]');
+    if(thumb){
+      const rail=thumb.parentElement, box=thumb.getBoundingClientRect();
+      // Keep direct links to late pages visible without moving the whole window.
+      for(const scroll of [rail,rail.parentElement]){
+        const bounds=scroll.getBoundingClientRect();
+        if(scroll.scrollWidth>scroll.clientWidth && box.right>bounds.right)scroll.scrollLeft+=box.right-bounds.right;
+        if(scroll.scrollHeight>scroll.clientHeight && box.bottom>bounds.bottom)scroll.scrollTop+=box.bottom-bounds.bottom;
+      }
+    }
     if(v.plan?.mode==='file')mountProof(v.plan,v.page,document.querySelector('.ed-paper'),api);
   }
   function redraw(){const root=document.querySelector('.ed-work'),v=current();if(root&&v){const scrollers=['.ed-pages','.ed-bin','.ed-side'];const pos=scrollers.map(q=>root.querySelector(q)?.scrollTop||0);root.outerHTML=html(v);mounted(v);scrollers.forEach((q,i)=>{const el=document.querySelector(q);if(el)el.scrollTop=pos[i];});}}
@@ -325,7 +355,7 @@ export function editorController({context,save,api,notify,render}) {
         const a=document.createElement('a');a.href=href;a.download=file.name;a.click();
         setTimeout(()=>URL.revokeObjectURL(href),2000);return;
       }
-      if(k==='focus'||k==='reply'){activeThread=id;reply='';replyId='';redraw();const card=[...document.querySelectorAll('.ed-thread')].find(el=>el.dataset.thread===id);if(k==='reply')card?.querySelector('textarea')?.focus();else card?.scrollIntoView({block:'nearest'});return;}
+      if(k==='focus'||k==='reply'){if(k==='focus')filterNotes='all';activeThread=id;reply='';replyId='';redraw();const card=[...document.querySelectorAll('.ed-thread')].find(el=>el.dataset.thread===id);if(k==='reply')card?.querySelector('textarea')?.focus();else card?.scrollIntoView({block:'nearest'});return;}
       if(k==='resolve'){const c=v.x.comments.find(c=>c.id===id);if(await write(v,'annotation',{step:'resolve',noteId:id,page:v.page,revision:v.rev,resolved:!c.resolved}))redraw();return;}
       if(k==='invite'){const res=await api('/review-invite',{id:v.x.id});const u=new URL(location.href);u.search=new URLSearchParams({op:v.s.op.id,relecture:v.x.id});u.hash='acces='+res.key;invite=u.href;redraw();document.querySelector('[data-invite]')?.select();return;}
       if(k==='copy'){await navigator.clipboard.writeText(invite);notify('Lien de relecture copié.');}
