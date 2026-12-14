@@ -4,7 +4,7 @@ import {posterOffers} from '../server/edition.mjs?v=20261214.1';
 import {productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 import {matrixTypologies,promoTypology,supportTypology} from '../server/support-typologies.mjs?v=20261129.9';
 import {promoColumns} from '../server/promo-flows.mjs?v=20261129.9';
-import {btn,card,esc,link,route,supportTypeFilters,viewFilter} from './views.mjs?v=20261214.1';
+import {btn,card,esc,link,route,supportTypeFilters,viewFilter} from './views.mjs?v=20261214.2';
 
 const normalize = value => value.toLocaleLowerCase('fr').normalize('NFD').replace(/\p{M}/gu,'');
 const keyOf = (support,product) => JSON.stringify([support,product]);
@@ -144,7 +144,9 @@ export function supportMatrix(s,q,draft,saving) {
     '<div class="filters support-matrix-filters"><form id="support-matrix-search"><label class="field">Rechercher un produit'+
     '<input name="recherche" type="search" maxlength="120" value="'+esc(filters.recherche || '')+'" placeholder="Nom ou référence"></label>'+
     '<button class="act">Rechercher</button></form>'+
-    viewFilter('rayon','Rayon',[...new Set(s.products.map(rayon))].sort(),filters.rayon,'Tous les rayons')+'</div>'+
+    viewFilter('rayon','Rayon',[...new Set(s.products.map(rayon))].sort(),filters.rayon,'Tous les rayons')+
+    (columns.length>1 ? viewFilter('support','Première colonne',columns.map(x=>[x.id,productionSupportName(s,x)])
+      .sort((a,b)=>a[1].localeCompare(b[1],'fr')),preferred,'Ordre par typologie') : '')+'</div>'+
     (typology===promoTypology?'<p class="sub">Sélection des produits par destination. Les exports appliquent aussi la version commerciale. '+
       link('#flux','Ouvrir Mes flux','quiet')+'</p>':'');
   const info=columns.map(x=>columnInfo(s,x));

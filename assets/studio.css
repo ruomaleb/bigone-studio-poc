@@ -862,6 +862,8 @@ body:has(#product-dialog[open]){overflow:hidden}
 .support-list-actions,.support-matrix-filters form,.support-matrix-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
 .support-typologies .chip{cursor:pointer}.support-typologies .chip span{padding:1px 5px;border-radius:8px;background:#f0edf8;font-variant-numeric:tabular-nums}
 .support-matrix-filters,.support-matrix-filters form{align-items:end}
+.support-matrix-filters .field{min-width:0;max-width:100%}
+.support-matrix-filters select[data-screen-filter="support"]{width:260px;max-width:100%;text-overflow:ellipsis}
 .support-matrix-scroll{--matrix-product:230px;--matrix-support:150px;overflow:auto;max-height:min(62vh,650px);border:1px solid var(--line);border-radius:8px;scroll-padding:56px 0 0 var(--matrix-product)}
 .dossier .support-matrix-scroll table{table-layout:fixed;width:calc(var(--matrix-product) + var(--matrix-support)*var(--support-count));min-width:100%;border-collapse:separate;border-spacing:0}
 .dossier .support-matrix-scroll :is(th,td){padding:9px 10px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
