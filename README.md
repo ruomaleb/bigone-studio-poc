@@ -1,8 +1,9 @@
 # BigOne Studio
 
-Prototype Nanotera : Pilotage, Préparation, Production et Administration.
+Le prototype Nanotera réunit Pilotage, Préparation, Produits et Production. La roue dentée donne accès à l’administration.
 
 - Application : https://ruomaleb.github.io/bigone-studio-poc/
+- Version **2026-12-14.4**. Le menu latéral réunit les quatre espaces. L’accueil et les sélecteurs partagent la même liste d’opérations. Les filtres de la liste se déplient sur place. Les dossiers séparent les supports à préparer, les références, les affectations et les BAT. [Ouvrir Brico-déco](https://ruomaleb.github.io/bigone-studio-poc/operation/?op=bd-2704-deco&parcours=production#informations) · [Affectations](https://ruomaleb.github.io/bigone-studio-poc/operation/?op=bd-2704-deco&parcours=production#supports?vue=matrice) · [Production et BAT](https://ruomaleb.github.io/bigone-studio-poc/operation/?op=bd-2704-deco&parcours=production#production).
 - Version **2026-12-14.3**. Le catalogue imprimé Brico-déco apparaît sous Distribution dans la matrice, avec le même nom en préparation, sur la fiche et en production. La colonne BigOne des flux pilote séparément l’e-catalogue. Un classement explicite du dossier reste prioritaire.
 - Version **2026-12-14.2**. [Afficher Gaia et le catalogue en première colonne](https://ruomaleb.github.io/bigone-studio-poc/operation/?op=bd-2704-deco&parcours=production#supports?vue=matrice&recherche=Gaia&support=bd-ecatalogue). Le bouton « Affecter les produits » est accessible depuis Supports en Préparation et en Production.
 - Version **2026-12-14.1**. Dans la [matrice de Brico-déco](https://ruomaleb.github.io/bigone-studio-poc/operation/?op=bd-2704-deco&parcours=production#supports?vue=matrice&recherche=Gaia), la sélection par support est indépendante du placement. Les impacts sont visibles avant enregistrement. Chaque affiche peut être indépendante ou suivre sa page. Le kit pilote permet de retirer séparément le carré et le vertical. L’export pour Creative porte sur les produits du support sélectionné.
@@ -47,20 +48,21 @@ Les données sont celles du prototype partagé. Garder le code de test hors du d
 ## Vérification
 
 ```sh
-node tests/design-smoke.mjs
-node tests/operation.mjs
+for test in tests/*.mjs; do node "$test" || exit 1; done
+node tests/operation-interface.cjs
+MATRIX_ONLY=1 node tests/operation-interface.cjs
 git diff --check
 ```
 
-Compléter par la recette navigateur : quatre espaces, cinq onglets Préparation, formulaires, recherche et modes de Production, retour à la même opération, petit écran et clavier. Les tests locaux utilisent SQLite en mémoire. La recette de navigation est exécutable avec Playwright et Chromium via `node tests/operation-interface.cjs`.
+Les contrôles d’interface nécessitent Playwright et Chromium. La variable `CHROMIUM_PATH` permet de fournir le chemin de l’exécutable. Les tests utilisent SQLite en mémoire et des données de démonstration. Vérifier également l’ouverture des dossiers depuis le pilotage, les retours avec filtres, les liens profonds et le fonctionnement du menu au clavier et sur petit écran.
 
-## Publication existante
+## Publication
 
-Version publiée avant cette évolution : **2026-11-16.2**, commit `bfdbaf6e768b38e7099cce29c0ffb22bcb8cc78f` sur `gh-pages`. GitHub Pages publie **`gh-pages`**, pas directement `main` (workflow dynamique `pages build and deployment`).
+GitHub Pages publie la branche `gh-pages` avec le workflow `pages build and deployment`.
 
-1. Relire et intégrer la branche de refonte dans `main`.
-2. Reporter la version validée sur `gh-pages` par avance rapide ou fusion normale, sans forcer l'historique.
+1. Relire et intégrer la branche dans `main`.
+2. Reporter l’arbre validé sur `gh-pages` en conservant l’historique de cette branche.
 3. Attendre la réussite du déploiement Pages.
-4. Vérifier l'URL publique, la version publiée en pied de page et sur `/health` côté Worker, les polices, le logo et les routes profondes.
+4. Vérifier l’URL publique, la version en pied de page, les polices, le logo et les routes profondes. Contrôler `/health` pour les évolutions du service. La version d’interface 2026-12-14.4 conserve le service existant.
 
-Retour arrière : revert explicite. Les modalités de reprise pour le service du dossier et les données des essais figurent dans la note de publication.
+En cas de retour arrière, créer un commit d’annulation. Les modalités de reprise du service et des données d’essai figurent dans [la note de publication](docs/DOSSIER_OPERATION.md).

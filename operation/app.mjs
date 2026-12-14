@@ -3,15 +3,15 @@ import {downloadBlob} from './kit-export.mjs?v=20261214.3';
 import {promoProducts} from '../server/promo-flows.mjs?v=20261214.1';
 import {compositionBlocker} from '../server/edition.mjs?v=20261214.1';
 import {isSupportTypology, supportTypologies} from '../server/support-typologies.mjs?v=20261214.3';
-import {supportMatrix,assignmentChanges,updateMatrixPreview,downloadMatrixChanges} from './support-matrix.mjs?v=20261214.3';
+import {supportMatrix,mountSupportMatrix,assignmentChanges,updateMatrixPreview,downloadMatrixChanges} from './support-matrix.mjs?v=20261214.4';
 import {kitColumns} from '../server/kit.mjs?v=20261214.1';
 import {operationCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 import {isBricoDemo,versionLabel,versionOptions} from '../server/brico.mjs?v=20261129.3';
-import {shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261214.3';
-import {monitor} from './monitor.mjs?v=20261214.3';
-import {openCataloguePreview} from './catalogue-preview.mjs?v=20261214.3';
-import {editorController} from './editor.mjs?v=20261214.3';
-import {productionLabels,productionRoute} from './production-steps.mjs?v=20261214.3';
+import {shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261214.4';
+import {monitor} from './monitor.mjs?v=20261214.4';
+import {openCataloguePreview} from './catalogue-preview.mjs?v=20261214.4';
+import {editorController} from './editor.mjs?v=20261214.4';
+import {productionLabels,productionRoute} from './production-steps.mjs?v=20261214.4';
 import {countPdfPages} from './proof-file.mjs?v=20261129.5';
 import {nextRound,pdfLimit,pdfProofs,posterOffers} from '../server/edition.mjs?v=20261214.1';
 import {axes, matches, targetPlan, participantsOf, projectCatalog} from '../server/targeting.mjs';
@@ -42,13 +42,17 @@ import {
   checks,
   filterStores,
   euros
-} from './views.mjs?v=20261214.3';
+} from './views.mjs?v=20261214.4';
 import {
   setupChat
-} from './chat.mjs?v=20261214.3';
+} from './chat.mjs?v=20261214.4';
 const apiRoot = 'https://bigone-studio-operations.github-46e.workers.dev';
 const $ = s => document.querySelector(s),
   params = new URLSearchParams(location.search);
+$('#skip-main').addEventListener('click',event=>{
+  event.preventDefault();
+  $('#main').focus();
+});
 const slot = params.get('participant'), reviewerSlot=params.get('relecture'), kitSlot=params.get('epreuve'),
   opId=params.get('op')||((slot||reviewerSlot||kitSlot)?StudioDirectory.legacyInvitationOperation:null),
   example = StudioDirectory.example(opId),
@@ -62,13 +66,14 @@ const sections = [
   ['Préparation', [
     ['informations', 'Informations'],
     ['participants', 'Participants'],
-    ['supports', 'Supports']
+    ['supports', 'Supports à préparer']
   ]],
   ['Produits', [
-    ['produits', 'Produits']
+    ['produits', 'Références'],
+    ['supports?vue=matrice', 'Affectations']
   ]],
   ['Production', [
-    ['production', 'Supports'],
+    ['production', 'Supports et BAT'],
     ['flux', 'Flux']
   ]]
 ];
@@ -79,7 +84,7 @@ const names = Object.fromEntries(sections.flatMap(x => x[1]).concat([
 const groupFor = page => page === 'configurer' || page === 'participation' ? 0 : Math.max(0, sections.findIndex(([, l]) => l.some(x => x[0] === page)));
 let ctx = null,
   key = '',
-  groupState = [false, false, false],
+  groupState = sections.map(() => true),
   lastPage = '',
   pending = false,
   dialogSave = null;
@@ -147,7 +152,7 @@ function summaryFrame(pg, q) {
   const t = ctx.state.stores.find(x => x.id === q.get('id')) || participantsOf(ctx.state)[0];
   if ((!t || t.targeted === false) && pg === 'participation') return '<section class="sheet">Aucun participant affecté.</section>';
   return '<div class="hrow sectionhead"><h2>' + esc(names[pg]) + '</h2>' + (ctx.role === 'enseigne' ? link('#participants', 'Revenir aux participants') : '') +
-    '</div><label class="wizard-filter">Filtrer les étapes<input type="search" id="wizard-filter"></label><iframe src="participants/?v=20261130.4" class="wizard" title="Choix des participants"></iframe>'
+    '</div><iframe src="participants/?v=20261214.4" class="wizard" title="Choix des participants"></iframe>'
 }
 
 function selectedProduct() {
@@ -334,11 +339,18 @@ function dossierHeader(){
   }
   StudioHeader.alerts(alerts,state.op.title);
 }
+const dateFormatter = new Intl.DateTimeFormat('fr-FR',{day:'numeric', month:'short',year:'numeric',timeZone:'UTC'});
+function operationPeriod({start,end}) {
+  const format = d => d && Number.isFinite(Date.parse(d)) ? dateFormatter.format(new Date(d)) : '';
+  const dates = [format(start),format(end)].filter(Boolean);
+  return dates[0]===dates[1] ? dates[0] || 'Dates à préciser' : dates.join(' – ');
+}
+
 function render() {
   if (!ctx) return;
   dossierHeader();
   if(ctx.role==='relecteur-kit'){
-    $('#bar').innerHTML='';$('#ai').hidden=true;$('#open-ai').hidden=true;
+    $('#ai').hidden=true;$('#open-ai').hidden=true;
     dossierMenu('production');
     $('#main').innerHTML=kitReviewView(ctx.state,current().q);mountKit(ctx.state,api);
     $('#main .sectionhead').insertAdjacentHTML('beforeend',StudioNavigation.focusButton());
@@ -350,19 +362,18 @@ function render() {
       q
     } = current(),
     shop = ctx.role === 'magasin',
-    g = groupFor(page);
-  if (lastPage !== page) groupState[g] = true;
-  lastPage = page;
-  dossierMenu(ctx.role==='relecteur'?'production':page);
-  document.title = names[page] + ' · ' + s.op.title + ' · BigOne Studio';
-  $('#bar').innerHTML = shop ? '' : link('../#accueil', 'Pilotage', 'toplink') + sections.map(([name, items], i) => '<a href="#' + items[0][0] + '" ' + (i === g && page!=='configurer' ?
-    'aria-current="page"' : '') + '>' + name + '</a>').join('');
+    matrix = page==='supports' && q.get('vue')==='matrice',
+    destination = matrix ? 'supports?vue=matrice' : page;
+  if (lastPage !== destination) groupState[groupFor(destination)] = true;
+  lastPage = destination;
+  dossierMenu(ctx.role==='relecteur'?'production':destination);
+  document.title = names[destination] + ' · ' + s.op.title + ' · BigOne Studio';
   const atelier=(page==='production'||ctx.role==='relecteur')&&editor.current();
   const digitalBat=page==='production' && s.kit && q.get('vue')==='bat';
-  if(!atelier&&!digitalBat)StudioNavigation.focusMode(false);
+  if(!atelier&&!digitalBat&&!matrix)StudioNavigation.focusMode(false);
   $('#main').classList.toggle('ed-main',!!atelier);
   if(atelier){
-    if(ctx.role==='relecteur'){$('#bar').innerHTML='';$('#open-ai').hidden=true;$('#ai').hidden=true;}
+    if(ctx.role==='relecteur'){$('#open-ai').hidden=true;$('#ai').hidden=true;}
     document.title=productionLabels[atelier.mode]+' · '+productionSupportName(atelier.s,atelier.x)+' · BigOne Studio';
     $('#main').innerHTML=editor.html(atelier);editor.mounted(atelier);
     if(productDialog.open)productDialog.close();
@@ -379,17 +390,18 @@ function render() {
     configurer: () => s.op.closed ? info(s,q) : summaryFrame(page, q)+(s.kit?pilotFrame(s,true):''),
     participation: () => shop && isBricoDemo(s) && !s.engagementsOpened ? '<section class="sheet">Les engagements ne sont pas encore ouverts.</section>' : s.config.productionPilot && shop && q.get('vue')==='annee' ? shopYear(s,shopDossiers) : s.config.productionPilot ? shopView(s,q.get('id'),shop) : summaryFrame(page,q)
   } [page]();
-  $('#main').innerHTML = '<div class="crumb">' + (shop ? 'Studio' : link('../#accueil', 'Studio', 'toplink')) + ' &nbsp; › &nbsp; ' + esc(shop ? 'Participation' :
-      page==='configurer'?'Réglages de l’opération':sections[g][0]) + ' &nbsp; › &nbsp; ' + esc(s.op.title) + '</div><div class="ophead"><div><h1>' + esc(s.op.title) +
-    '</h1><div class="meta"><span>' + esc(shop ? s.stores[0].name : s.op.network) + '</span> · <span>' + esc(s.op.start) + ' au ' + esc(s.op.end) +
+  $('#main').innerHTML = '<div class="ophead"><div><h1>' + esc(s.op.title) +
+    '</h1><div class="meta"><span>' + esc(shop ? s.stores[0].name : s.op.network) + '</span> · <span>' + esc(operationPeriod(s.op)) +
     '</span> · <span>' + esc(s.op.scope) + '</span></div></div>' + tag(s.op.closed?'Dossier clôturé':ctx.workspace.startsWith('shared:') ? 'Dossier partagé' : 'Dossier de démonstration',
       'violet') + '</div><div><div id="content">' + content + (!shop &&
       (ctx.workspace.startsWith('shared:')||s.op.closed) ? '<p>' + link('../?classique=1#preparation--' + encodeURIComponent(s.op.id) + '--cadrage', 'Outils du dossier d’origine',
         'quiet') + '</p>' : '') + '</div></div>';
   if(s.kit && page==='production' && q.has('vue'))mountKit(s,api);
-  if(digitalBat)$('#content .sectionhead')?.insertAdjacentHTML('beforeend',StudioNavigation.focusButton());
+  if(matrix)mountSupportMatrix();
+  if(digitalBat||matrix)$('#content .sectionhead')?.insertAdjacentHTML('beforeend',StudioNavigation.focusButton());
   const view=q.get('vue');
-  const search=page==='participation'?(view==='annee'?['tbody tr','Filtrer mes opérations']:['#kit-response fieldset > label','Filtrer mes choix']):
+  const search=page==='produits'?['.pim-list tbody tr','Rechercher un produit','.pim-list a[href^="#produits"]']:
+    page==='participation'?(view==='annee'?['tbody tr','Filtrer mes opérations']:['#kit-response fieldset > label','Filtrer mes choix']):
     page==='flux'?({editions:['tbody tr','Filtrer les éditions'],visuels:['.kit-gallery > a','Filtrer les visuels']})[view]:
     page==='production'&&view==='remises'?['.inset','Filtrer les bordereaux']:null;
   const flowToggle=$('[data-flow-toggle]');
@@ -780,9 +792,6 @@ async function perform(a, id) {
     return notify(a === 'check' ? 'Contrôle terminé.' : 'Fichier généré.')
   }
 }
-document.addEventListener('input',e=>{
-  if(e.target.id==='wizard-filter')$('.wizard')?.contentWindow?.filterSteps?.(e.target.value);
-});
 document.addEventListener('click', async e => {
   const preview=e.target.closest('[data-catalogue-preview]');
   if (preview && ctx?.state) return openCataloguePreview($('#catalogue-preview'),ctx.state,preview);

@@ -76,14 +76,14 @@ const StudioNavigation = (() => {
     expand(expanded);
   }
   function addSearch(page,spec) {
-    const [selector,label]=spec;
+    const [selector,label,links]=spec;
     const entries=[...page.querySelectorAll(selector)];
     const anchor=entries[0]?.closest('table,.list,.kit-gallery,.kit-response fieldset,.inset,.sheet') || entries[0];
     if(!anchor)return;
     const box=document.createElement('div');
     box.className='studio-local-filter';
     box.innerHTML='<label>'+escape(label)+'<input type="search" data-local-search></label><span role="status"></span>';
-    (anchor.closest('.listwrap,.scroll')||anchor).before(box);
+    (anchor.closest('.listwrap,.scroll,.pim-list')||anchor).before(box);
     const input=box.querySelector('input'),status=box.querySelector('[role=status]');
     const normalize=text=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
     const indexed=entries.map(node=>[node,normalize(node.textContent)]);
@@ -91,16 +91,20 @@ const StudioNavigation = (() => {
       const term=normalize(input.value.trim());
       let count=0;
       for(const [node,source] of indexed){node.hidden=!source.includes(term);if(!node.hidden)count++;}
-      status.textContent=term?(count?count+' résultat(s)':'Aucun résultat'):'';
+      status.textContent=term?(count?count+(count>1?' résultats':' résultat'):'Aucun résultat'):'';
     };
-    const [path,search]=location.hash.split('?'),q=new URLSearchParams(search);
+    const q=new URLSearchParams(location.hash.split('?')[1]);
     input.value=q.get('recherche')||'';
     apply();
     input.addEventListener('input',()=>{
       apply();
-      const params=new URLSearchParams(location.hash.split('?')[1]);
-      if(input.value)params.set('recherche',input.value);else params.delete('recherche');
-      history.replaceState(null,'',path+(params.size?'?'+params:''));
+      const update=hash=>{
+        const [target,query]=hash.split('?'),params=new URLSearchParams(query);
+        if(input.value)params.set('recherche',input.value);else params.delete('recherche');
+        return target+(params.size?'?'+params:'');
+      };
+      history.replaceState(null,'',update(location.hash));
+      if(links)for(const link of page.querySelectorAll(links))link.hash=update(link.hash);
     });
   }
   function focusMode(on) {
