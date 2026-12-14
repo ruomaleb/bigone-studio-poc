@@ -93,7 +93,9 @@ const [firstSupport,secondSupport] = assignmentDossier.supports;
 assert.deepEqual(['Tract','Panneau Akilux','Affichage OOH','Story Instagram','Bannière IAB','Écran DOOH'].map(name=>supportTypology({name})),
   ['distribution','plv','publicite','digital-proprietaire','publicite-digitale','publicite-digitale']);
 assert.equal(supportTypology({name:'Tract',typology:'publicite'}),'publicite');
-assert.equal(supportTypology(firstSupport),'digital-proprietaire');
+assert.equal(supportTypology(firstSupport),'distribution');
+assert.equal(supportTypology({...firstSupport,typology:'publicite'}),'publicite');
+assert.equal(supportTypology({name:'E-catalogue digital'}),'digital-proprietaire');
 const prior = structuredClone(firstSupport.products);
 secondSupport.scope = 'V3';
 const updates = [{id:firstSupport.id,add:[],remove:['bd-03']},{id:secondSupport.id,add:['bd-03'],remove:[]}];

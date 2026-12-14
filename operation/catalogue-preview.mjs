@@ -2,7 +2,7 @@ import {isDigitalCatalogue,productFamily,sourceCatalogue} from '../server/catalo
 import {versionLabel} from '../server/brico.mjs?v=20261129.9';
 import {promoProducts} from '../server/promo-flows.mjs?v=20261129.9';
 import {photo} from '../server/edition.mjs?v=20261214.1';
-import {esc,euros} from './views.mjs?v=20261214.2';
+import {esc,euros} from './views.mjs?v=20261214.3';
 
 const frenchDate = new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 const day = value => Number.isFinite(Date.parse(value)) ? frenchDate.format(new Date(value)) : '';

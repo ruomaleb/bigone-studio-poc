@@ -3,6 +3,7 @@
 Prototype Nanotera : Pilotage, Préparation, Production et Administration.
 
 - Application : https://ruomaleb.github.io/bigone-studio-poc/
+- Version **2026-12-14.3**. Le catalogue imprimé Brico-déco apparaît sous Distribution dans la matrice, avec le même nom en préparation, sur la fiche et en production. La colonne BigOne des flux pilote séparément l’e-catalogue. Un classement explicite du dossier reste prioritaire.
 - Version **2026-12-14.2**. [Afficher Gaia et le catalogue en première colonne](https://ruomaleb.github.io/bigone-studio-poc/operation/?op=bd-2704-deco&parcours=production#supports?vue=matrice&recherche=Gaia&support=bd-ecatalogue). Le bouton « Affecter les produits » est accessible depuis Supports en Préparation et en Production.
 - Version **2026-12-14.1**. Dans la [matrice de Brico-déco](https://ruomaleb.github.io/bigone-studio-poc/operation/?op=bd-2704-deco&parcours=production#supports?vue=matrice&recherche=Gaia), la sélection par support est indépendante du placement. Les impacts sont visibles avant enregistrement. Chaque affiche peut être indépendante ou suivre sa page. Le kit pilote permet de retirer séparément le carré et le vertical. L’export pour Creative porte sur les produits du support sélectionné.
 - Version **2026-11-30.6**. Feuilletage du PDF sur toute la largeur de l’aperçu.

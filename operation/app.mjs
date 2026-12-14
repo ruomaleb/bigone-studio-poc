@@ -1,17 +1,17 @@
-import {creativeSelection} from './creative-selection.mjs?v=20261214.2';
-import {downloadBlob} from './kit-export.mjs?v=20261214.2';
+import {creativeSelection} from './creative-selection.mjs?v=20261214.3';
+import {downloadBlob} from './kit-export.mjs?v=20261214.3';
 import {promoProducts} from '../server/promo-flows.mjs?v=20261214.1';
 import {compositionBlocker} from '../server/edition.mjs?v=20261214.1';
-import {isSupportTypology, supportTypologies} from '../server/support-typologies.mjs?v=20261129.9';
-import {supportMatrix,assignmentChanges,updateMatrixPreview,downloadMatrixChanges} from './support-matrix.mjs?v=20261214.2';
+import {isSupportTypology, supportTypologies} from '../server/support-typologies.mjs?v=20261214.3';
+import {supportMatrix,assignmentChanges,updateMatrixPreview,downloadMatrixChanges} from './support-matrix.mjs?v=20261214.3';
 import {kitColumns} from '../server/kit.mjs?v=20261214.1';
 import {operationCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 import {isBricoDemo,versionLabel,versionOptions} from '../server/brico.mjs?v=20261129.3';
-import {shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261214.2';
-import {monitor} from './monitor.mjs?v=20261214.2';
-import {openCataloguePreview} from './catalogue-preview.mjs?v=20261214.2';
-import {editorController} from './editor.mjs?v=20261214.2';
-import {productionLabels,productionRoute} from './production-steps.mjs?v=20261214.2';
+import {shopYear,shopView,shopPayload,pilotFrame,kitView,kitReviewView,mountKit,kitAction} from './kit.mjs?v=20261214.3';
+import {monitor} from './monitor.mjs?v=20261214.3';
+import {openCataloguePreview} from './catalogue-preview.mjs?v=20261214.3';
+import {editorController} from './editor.mjs?v=20261214.3';
+import {productionLabels,productionRoute} from './production-steps.mjs?v=20261214.3';
 import {countPdfPages} from './proof-file.mjs?v=20261129.5';
 import {nextRound,pdfLimit,pdfProofs,posterOffers} from '../server/edition.mjs?v=20261214.1';
 import {axes, matches, targetPlan, participantsOf, projectCatalog} from '../server/targeting.mjs';
@@ -42,10 +42,10 @@ import {
   checks,
   filterStores,
   euros
-} from './views.mjs?v=20261214.2';
+} from './views.mjs?v=20261214.3';
 import {
   setupChat
-} from './chat.mjs?v=20261214.2';
+} from './chat.mjs?v=20261214.3';
 const apiRoot = 'https://bigone-studio-operations.github-46e.workers.dev';
 const $ = s => document.querySelector(s),
   params = new URLSearchParams(location.search);
@@ -163,7 +163,7 @@ function operationRecord() {
   if (!p) return null;
   const s = ctx.state;
   const pieces = s.supports.filter(x => x.products.includes(p.id)).map(x => ({
-    name: x.name,
+    name: productionSupportName(s,x),
     detail: [!pageFor(x,p)?'À placer':x.pages > 1 ? 'Page ' + pageFor(x, p) : '', x.review?'À revoir':x.state].filter(Boolean).join(' · '),
     href: route('production', {
       id: x.id,
