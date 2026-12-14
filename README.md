@@ -3,6 +3,7 @@
 Prototype Nanotera : Pilotage, Préparation, Production et Administration.
 
 - Application : https://ruomaleb.github.io/bigone-studio-poc/
+- Version **2026-12-14.1**. Dans la [matrice de Brico-déco](https://ruomaleb.github.io/bigone-studio-poc/operation/?op=bd-2704-deco&parcours=production#supports?vue=matrice&recherche=Gaia), la sélection par support est indépendante du placement. Les impacts sont visibles avant enregistrement. Chaque affiche peut être indépendante ou suivre sa page. Le kit pilote permet de retirer séparément le carré et le vertical. L’export pour Creative porte sur les produits du support sélectionné.
 - Version **2026-11-30.6**. Feuilletage du PDF sur toute la largeur de l’aperçu.
 - Version **2026-11-30.5**. Depuis Mes flux, l’aperçu E-catalogue présente les offres par rayon et permet de feuilleter le PDF de référence. Brico-déco utilise sa charte commerciale.
 - Version **2026-11-30.4**. Les menus déroulants reprennent les contrôles arrondis et les listes de choix de BigOne Media.

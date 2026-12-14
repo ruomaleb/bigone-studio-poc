@@ -974,3 +974,65 @@ body:has(#catalogue-preview[open]){overflow:hidden}
   .catalogue-offers{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .catalogue-offer-copy{padding-inline:9px}
 }
+
+/* Présence prévue et contrôle des changements de la matrice */
+.mx-guide,.mx-guide details,.mx-guide details div,.mx-guide details div>span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mx-guide{margin:0 0 12px;font-size:13px;color:#626571}
+.mx-guide details{margin-left:auto}
+.mx-guide details[open]{width:100%}
+.mx-guide summary,.mx-impact summary{color:#033fe2;font-weight:700;cursor:pointer}
+.mx-guide details div{gap:8px 18px;font-size:12px}
+.mx-flag{display:inline-block;flex:none;border-radius:4px;padding:3px 6px;font-size:11px;font-weight:700;line-height:1.35;white-space:nowrap;letter-spacing:normal;color:#565c6a;background:#f5f5fb}
+.mx-flag.mx-assigned{color:#6440b5;background:#f4f0ff}
+.mx-flag:is(.mx-review,.mx-added){color:#033fe2;background:#edf2ff}
+.mx-flag.mx-approved{color:#236842;background:#eaf5ed}
+.mx-flag:is(.mx-check,.mx-unplaced){color:#994d0c;background:#fff4e6}
+.mx-flag:is(.mx-stale,.mx-removed,.mx-linked){color:#b42336;background:#fff0f2}
+.dossier .support-matrix-scroll td label{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;padding:4px}
+.dossier .support-matrix-scroll td input[type=checkbox]{flex:none}
+.dossier .support-matrix-scroll td.mx-edited{background:#f4f0ff;box-shadow:inset 0 0 0 1px #b19cf0}
+.support-matrix-scroll td:focus-within{outline:2px solid #033fe2;outline-offset:-2px}
+#support-matrix-status{margin-right:auto;overflow-wrap:anywhere}
+#support-matrix-status .mx-error{color:#b42336}
+.dossier .sheet .mx-impact{margin:9px 0 0;background:#f5f5fb;border-radius:6px;padding:11px 14px}
+.mx-impact-body{display:grid;gap:12px;justify-items:start;grid-template-columns:minmax(0,1fr)}
+.mx-impact-list{width:100%;max-height:30vh;overflow:auto;background:white;border:1px solid var(--line);border-radius:6px}
+.mx-impact-list>div{display:grid;grid-template-columns:87px minmax(0,1fr) minmax(130px,32%);gap:10px;justify-items:start;align-items:center;overflow-wrap:anywhere;padding:10px;font-size:13px}
+.mx-impact-list>div+div{border-top:1px solid var(--line)}
+.mx-impact-list>div>span:last-child{color:#626571}
+@media(max-width:620px){
+  .dossier .support-matrix-scroll td label{flex-direction:column;gap:4px;min-height:54px}
+  .mx-guide details{margin-left:0}
+  .mx-impact-list>div{grid-template-columns:75px minmax(0,1fr);gap:4px 8px}
+  .mx-impact-list>div>span:last-child{grid-column:2}
+  .dossier .support-matrix-actions .primary{width:100%}
+}
+.dossier .support-matrix-scroll th{white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.dossier .support-matrix-scroll{scroll-padding-top:110px}
+.dossier .support-matrix-scroll th small{margin-top:3px}
+
+/* Présence commerciale et placement dans le chemin de fer */
+.ed-prop-head,.ed-source-mode,.ed-blockage{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.ed-prop-head{margin-bottom:10px;font-size:12px}
+.ed-prop-head h3{margin:0}
+.ed-side .ed-properties{margin:0 0 15px;padding:0 0 15px;border-top:0;border-bottom:1px solid var(--ed-line)}
+.ed-properties p{margin:6px 0 10px}
+.ed-properties .ed-btn{margin:0 4px 4px 0}
+.ed-affect-actions{display:grid;gap:4px;padding-top:8px;font-size:13px}
+.ed-affect-actions small{color:var(--ed-muted);font-size:12px}
+.ed-affect-actions details{margin-top:5px}
+.ed-affect-actions summary,.ed-affect-actions [data-ed=remove],.ed-properties .ed-orphan{color:#b42336}
+.ed-affect-actions summary{padding:7px 0}
+.ed-item[data-presence=pending] small{font-weight:700;color:#994d0c}
+.ed-item[data-presence=outside] .ed-btn{color:#033fe2;font-size:12px}
+.ed-item[draggable=false]{cursor:default}
+.ed-item b,.ed-item small,.ed-source-mode,.ed-blockage{overflow-wrap:anywhere}
+.ed-source-mode{justify-content:flex-start;gap:8px;margin-top:5px;font-size:12px;color:#5129a8}
+.ed-header>div{min-width:0}
+.ed-tools [data-ed=brief]:disabled{cursor:default;opacity:.5}
+@media(max-width:780px){
+  .ed-item[data-presence=outside]{flex-wrap:wrap}
+  .ed-item[data-presence=outside] div{min-width:86px}
+  .ed-item .ed-btn,.ed-properties .ed-btn,.ed-affect-actions summary,.ed-blockage .ed-btn{min-height:44px;min-width:44px}
+}
+.editing .ed-block.picked{z-index:1}

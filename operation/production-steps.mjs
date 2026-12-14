@@ -1,5 +1,5 @@
-import {esc,euros,link,route} from './views.mjs?v=20261129.7';
-import {briefOutdated,nextRound,pdfProofs,commercialVersions} from '../server/edition.mjs?v=20261129.7';
+import {esc,euros,link,route} from './views.mjs?v=20261214.1';
+import {briefOutdated,nextRound,pdfProofs,commercialVersions,compositionBlocker} from '../server/edition.mjs?v=20261214.1';
 import {productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 
 export const productionLabels={fer:'Composition',bat:'Édition et relecture',validation:'Version validée',apercu:'Aperçu de composition'};
@@ -9,9 +9,10 @@ const completed=x=>['Validé','Remis'].includes(x.state);
 const isPrint=(s,x)=>x.family!=='numerique' || productionSupportName(s,x)!==x.name;
 export function hasApprovedPdf(s,x) {
   const proof=pdfProofs(x).at(-1);
-  return completed(x) && proof?.round>=3 && proof.revision===x.revision && !x.review && !briefOutdated(s,x);
+  return completed(x) && proof?.round>=3 && proof.revision===x.revision && !x.review && !x.needsNewProof && !compositionBlocker(x) && !briefOutdated(s,x);
 }
 export function productionStage(s,x) {
+  if(compositionBlocker(x) && !completed(x))return 'fer';
   if(hasApprovedPdf(s,x)) return 'validation';
   return x.layoutBrief || pdfProofs(x).length || completed(x) ? 'bat' : 'fer';
 }
@@ -30,7 +31,7 @@ export function timeline(v) {
   const latest=pdfProofs(x).at(-1);
   const approved=hasApprovedPdf(s,x);
   const states=[
-    ['fer','Pagination et chutier'],
+    ['fer',compositionBlocker(x)?'Placement à vérifier':'Pagination et chutier'],
     ['bat',latest?'BAT '+latest.round+' · '+x.state:'Brief, mise en page et commentaires'],
     ['validation',approved?'BAT '+latest.round+' approuvé':'Disponible après validation du PDF']
   ];
@@ -82,11 +83,11 @@ const briefFormat=(s,x)=>isPrint(s,x)?(x.layoutBrief.content.format||'').replace
 export function briefDetails(v,action) {
   const {s,x,reviewer}=v,brief=x.layoutBrief;
   if(reviewer || !brief)return '';
-  const stale=briefOutdated(s,x);
+  const blocker=compositionBlocker(x), stale=blocker||briefOutdated(s,x);
   return '<details class="ed-brief-details"'+(v.showBrief?' open':'')+'><summary>Brief infographie · Révision '+brief.version+
     (stale?' · À actualiser':'')+'</summary><div class="ed-brief"><div class="actions">'+
     action('download-brief','Télécharger le brief')+
-    (stale && !s.op.closed && !completed(x)?action('brief','Actualiser le brief'):'')+
+    (stale && !blocker && !s.op.closed && !completed(x)?action('brief','Actualiser le brief'):'')+
     '</div>'+briefMarkup(brief.content,briefFormat(s,x))+'</div></details>';
 }
 
@@ -106,7 +107,7 @@ export function stageContent(v,source) {
   }
   if(reviewer)return '<div class="ed-step-panel"><p>Le PDF apparaîtra ici une fois déposé par l’équipe de production.</p></div>';
   const archive=source?.pdf?'<p><a class="quiet" href="'+esc(source.pdf)+'" target="_blank" rel="noopener">Consulter le PDF de référence ↗</a></p>':'';
-  const needsBrief=!brief||stale;
+  const needsBrief=!brief||stale||compositionBlocker(x);
   const message=completed(x)?'Ouvrez une nouvelle révision pour reprendre la mise en page.':
     needsBrief?'Transmettez un brief à jour depuis la composition.':
     'Déposez ici le PDF mis en page. Les commentaires seront ancrés sur ses pages.';
@@ -118,15 +119,15 @@ export function stageContent(v,source) {
 }
 
 function canValidate(s,x,plan) {
-  return x.state==='En revue' && plan.round>=3 && plan.revision===x.revision && !x.review && !briefOutdated(s,x) &&
+  return x.state==='En revue' && plan.round>=3 && plan.revision===x.revision && !x.review && !x.needsNewProof && !compositionBlocker(x) && !briefOutdated(s,x) &&
     !(x.comments||[]).some(c=>c.revision===plan.revision&&!c.resolved);
 }
 export function reviewActions(v,action) {
   const {s,x,plan,reviewer}=v;
   if(reviewer || !plan)return '';
   const latest=pdfProofs(x).at(-1),current=latest.revision===plan.revision;
-  const stale=briefOutdated(s,x);
-  return action('download-pdf','Télécharger le PDF')+(!s.op.closed?action('invite','Inviter des relecteurs'):'')+
+  const stale=compositionBlocker(x)||briefOutdated(s,x);
+  return action('download-pdf','Télécharger le PDF')+(!s.op.closed&&!stale&&!x.review&&!x.needsNewProof?action('invite','Inviter des relecteurs'):'')+
     (!s.op.closed && current && plan.revision===x.revision && x.state==='En revue'?command('decision','Demander une nouvelle version',x.id+'|En corrections',false):'')+
     (!s.op.closed && current && ['En corrections','En préparation'].includes(x.state) && !stale?
       command('proof-upload','Déposer le PDF du BAT '+nextRound(x),x.id):'')+

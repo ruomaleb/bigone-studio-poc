@@ -1,7 +1,8 @@
+import {refreshPosters} from './poster-sync.mjs?v=20261214.1';
 import {isSupportTypology,promoTypology} from './support-typologies.mjs?v=20261129.9';
 import {flowLabel,promoColumns,promoDestinationKey,promoProducts,promoSelection,savePromoSelection} from './promo-flows.mjs?v=20261129.9';
-import {storeKits,changeKit,kitOptions} from './kit.mjs?v=20261129.3';
-import {editLayout, submitBrief, annotate, preserveProof, pdfProofs, briefOutdated, canDerivePosters, posterOffers, posterLayout} from './edition.mjs?v=20261129.9';
+import {storeKits,changeKit,kitOptions,kitColumns,setKitSelection} from './kit.mjs?v=20261214.1';
+import {checkComposition, editLayout, submitBrief, annotate, preserveProof, pdfProofs, briefOutdated, canDerivePosters, posterOffers, posterLayout} from './edition.mjs?v=20261214.1';
 import {productionSupportName} from './catalogue.mjs?v=20261129.9';
 import {bricoId, isBricoDemo, catalogueId, catalogueUrl, bricoProducts, bricoPreparationSupports, bricoVersions, usesBricoVersions, updateBricoVersionNames, bonialId, bricoBonial, missingBonialUnit} from './brico.mjs?v=20261129.9';
 import {axes, demoNetwork, demoGroups, participantsOf, targetPlan, networkText, demoId, demoFields} from './targeting.mjs';
@@ -559,6 +560,7 @@ export function importRows(rows, opId) {
   return upgradeDemo(s);
 }
 export function pageFor(support, product) {
+  if(support.unplaced?.includes(product.id)||!support.products.includes(product.id)) return null;
   return Math.min(support.pages, Math.max(1, Number(support.useByPage?.[product.id] ?? product.page) || 1))
 }
 export const eligible = (s, v) => s.products.filter(p => p.versions.includes(v));
@@ -733,7 +735,7 @@ export function reviewChanges(s, support) {
   for (const p of current) {
     const prev = last.products.find(x => x.id === p.id);
     const page = pageFor(support, p);
-    const place = p.name + ' · page ' + page;
+    const place = p.name + (page?' · page '+page:' · à placer');
     if (!prev) changes.push(place + ' · offre ajoutée');
     else {
       const price = value => value == null ? 'à renseigner' : value.toLocaleString('fr-FR', {
@@ -851,7 +853,81 @@ function offerImpact(s, t, r) {
 }
 export const flowAnomalies = (s, f) => promoProducts(s,f.v,f.name).filter(p => !money(p.price,false));
 export const anomalies = (s, v) => eligible(s, v).filter(p => !money(p.price, false));
+// The matrix stores intent. Only a deliberately synchronised poster can
+// inherit an upstream selection change. An ordinary page is never a master.
+function reconcileAssignments(s,before,action,p) {
+  const prior=new Map(before.supports.map(x=>[x.id,x]));
+  const watched=before.supports.some(x=>x.posterSource?.mode==='sync');
+  // New assignments to a paginated support need a real placement. Never
+  // infer it from the historical PIM page or reuse deleted coordinates.
+  for(const x of s.supports){
+    const old=prior.get(x.id);
+    if(!old)continue;
+    const ids=new Set(x.products), previous=new Set(old.products);
+    const waiting=new Set((x.unplaced||[]).filter(id=>ids.has(id)));
+    for(const id of previous) if(!ids.has(id)){
+      if(x.layout)delete x.layout[id];
+      if(x.useByPage)delete x.useByPage[id];
+    }
+    if(x.pages>1 && x.posterSource?.mode!=='sync')
+      for(const id of ids)if(!previous.has(id)&&!x.layout?.[id])waiting.add(id);
+    if(waiting.size || x.unplaced)x.unplaced=[...waiting];
+  }
+  const linked=new Set(watched?refreshPosters(s,before,action):[]);
+  const changes=[];
+  for(const x of s.supports){
+    const old=prior.get(x.id);
+    if(!old) continue;
+    const ids=new Set(x.products), previous=new Set(old.products);
+    const minus=old.products.filter(id=>!ids.has(id)), plus=x.products.filter(id=>!previous.has(id));
+    const moved=action==='layout'&&p.id===x.id;
+    if(!minus.length&&!plus.length&&!moved&&!linked.has(x.id))continue;
+    if(!ids.size && previous.size)x.awaitingReplacement=true;
+    if(ids.size)delete x.awaitingReplacement;
+    if(old.file||old.attachment||old.layoutBrief||old.state!=='En préparation'||old.proofs?.length){
+      // A new decision may never validate the old PDF by simply changing
+      // its assignment list. Keep the last reviewed content in history.
+      preserveProof(before,old);
+      if(!x.proofs?.some(v=>v.revision===old.revision))x.proofs=old.proofs;
+      if(minus.length)x.obsoleteProducts=[...new Set([...(x.obsoleteProducts||[]),...minus])];
+      if(old.file||old.attachment)x.needsNewProof=true;
+      if(old.state!=='En préparation')x.review=true;
+    }
+    x.layoutDirty=true;
+    changes.push({id:x.id,added:plus,removed:minus});
+  }
+  return changes;
+}
 export function mutate(s, action, p, scope) {
+  const check=['supportAssignments','product','config','layout','detachPoster'].includes(action)||
+    (action==='support'&&p.step==='setup');
+  if(!check)return applyMutation(s,action,p,scope);
+  const before=structuredClone(s);
+  try{
+    const result=applyMutation(s,action,p,scope);
+    if(!result)return false;
+    const changes=reconcileAssignments(s,before,action,p);
+    if(changes.length)s.audit.at(-1).supports=changes.map(({id,added,removed})=>({id,added:added.length,removed:removed.length}));
+    return true;
+  }catch(error){
+    // Sync checks see the result of the entire batch, including parent and
+    // target. A rejection must leave the entire dossier unchanged.
+    for(const key of Object.keys(s))if(!Object.hasOwn(before,key))delete s[key];
+    for(const [key,value] of Object.entries(before))if(JSON.stringify(s[key])!==JSON.stringify(value)){
+      if(key==='supports'){
+        const current=new Map(s.supports.map(x=>[x.id,x]));
+        s.supports=value.map(old=>{
+          const x=current.get(old.id);
+          if(!x)return old;
+          for(const k of Object.keys(x))delete x[k];
+          return Object.assign(x,old);
+        });
+      }else s[key]=value;
+    }
+    throw error;
+  }
+}
+function applyMutation(s, action, p, scope) {
   required(!s.op.closed, 'Ce dossier est clôturé.', 409);
   const t = s.stores.find(x => x.id === (scope || p.store));
   if (scope) required(['reply','consultVersion'].includes(action), 'Cet accès est réservé au participant.', 403);
@@ -1094,7 +1170,21 @@ export function mutate(s, action, p, scope) {
       if (old) Object.assign(old, val);
       else s.tasks.push(val)
     }
+  } else if (action === 'detachPoster') {
+    const x=s.supports.find(item=>item.id===p.id);
+    required(x?.posterSource?.mode==='sync','Synchronisation absente.');
+    x.posterSource.mode='copy';
+    delete x.syncConflict;
+    delete x.posterSource.manualReview;
+    delete x.posterSource.suspended;
+    if(!x.products.length)x.awaitingReplacement=true;
+  } else if (action === 'allowEmpty') {
+    const x=s.supports.find(item=>item.id===p.id);
+    required(x?.awaitingReplacement&&!x.products.length&&!x.syncConflict,'Vérifiez les affectations du support.');
+    delete x.awaitingReplacement;
   } else if (action === 'derivePosters') {
+    const mode=p.mode??'copy';
+    required(['copy','sync'].includes(mode),'Type de liaison inconnu.');
     const parent=s.supports.find(x=>x.id===p.id);
     required(parent && canDerivePosters(s,parent),'Ce support ne permet pas de décliner des affiches.');
     required(Number.isInteger(p.page) && p.page>=1 && p.page<=parent.pages,'Page du catalogue inconnue.');
@@ -1102,14 +1192,14 @@ export function mutate(s, action, p, scope) {
     required(Array.isArray(p.products) && p.products.length>0 && p.products.length<=3 && new Set(p.products).size===p.products.length &&
       p.products.every(id=>offers.some(offer=>offer.id===id)),'Choisissez de un à trois produits déjà placés sur cette page.');
     const matches=s.supports.filter(x=>x.posterSource?.id===parent.id && x.posterSource.page===p.page);
-    if(matches.some(x=>x.posterSource.products.every(id=>p.products.includes(id)) && x.posterSource.products.length===p.products.length))return false;
+    if(matches.some(x=>(x.posterSource.mode||'copy')===mode && x.posterSource.products.every(id=>p.products.includes(id)) && x.posterSource.products.length===p.products.length))return false;
     required(s.supports.length+s.flows.length<100,'Limite de supports atteinte.');
     const name='Affiches A1 · '+productionSupportName(s,parent)+' · p. '+p.page+(matches.length?' ('+(matches.length+1)+')':'');
     const posters=piece(crypto.randomUUID(),name,'A1 · 594 × 841 mm', 'En préparation',p.products.length,p.products);
     s.supports.push({...posters,...posterLayout(s,p.products),family:'imprime',typology:'plv',scope:parent.scope,
-      posterSource:{id:parent.id,page:p.page,products:[...p.products]}});
+      posterSource:{id:parent.id,page:p.page,mode,products:[...p.products]}});
   } else if (action === 'supportAssignments') {
-    const supports = new Map([...s.supports,...promoColumns(s)].map(support => [support.id, support]));
+    const supports = new Map([...s.supports,...kitColumns(s),...promoColumns(s)].map(support => [support.id, support]));
     required(Array.isArray(p.changes) && p.changes.length > 0 && p.changes.length <= supports.size, 'Affectations incorrectes.');
     const products = new Map(s.products.map(product => [product.id, product]));
     const updates = p.changes.map(change => {
@@ -1128,6 +1218,7 @@ export function mutate(s, action, p, scope) {
       return {support,next};
     }).filter(({support,next}) => next.length !== support.products.length || next.some((id,i) => id !== support.products[i]));
     for (const {support,next} of updates) {
+      if(support.kitFormat){ setKitSelection(s,support,next);continue; }
       if (support.typology===promoTypology) {
         const related = s.flows.filter(f=>promoDestinationKey(f.name)===support.key)
           .map(f=>({f,before:promoProducts(s,f.v,f.name)}));
@@ -1165,6 +1256,7 @@ export function mutate(s, action, p, scope) {
       if (classificationChanged) x.typology = p.typology;
       if (contentChanged && !['En préparation', 'En corrections'].includes(x.state)) x.review = true;
     } else if (p.step === 'variant') {
+      checkComposition(x);
       const local = localVariantPrices(s, x, p.store);
       required(Object.keys(local).length, 'Aucun prix local distinct et confirmé pour cette version du support.');
       const last = (x.variants || []).find(z => z.store === p.store);
@@ -1183,7 +1275,9 @@ export function mutate(s, action, p, scope) {
     } else if (p.step === 'file') {
       required(!['Validé', 'En revue', 'Remis'].includes(x.state), 'Ouvrez une nouvelle révision.');
       required(!p.file || /^https:\/\//i.test(p.file), 'Utilisez une adresse HTTPS.');
-      x.file = clean(p.file, 1000)
+      const file=clean(p.file,1000);
+      if(file && file!==x.file)delete x.needsNewProof;
+      x.file=file
     } else {
       required(['En revue', 'Validé', 'En corrections', 'Nouvelle révision', 'Remis'].includes(p.step), 'Décision inconnue.');
       const allowed = {
@@ -1192,6 +1286,10 @@ export function mutate(s, action, p, scope) {
         'En corrections': ['En revue'],
         'Remis': ['Validé']
       };
+      if(['En revue','Validé','Remis'].includes(p.step)){
+        checkComposition(x);
+        required(!x.needsNewProof,'La composition a changé. Fournissez une nouvelle épreuve avant la revue.');
+      }
       if (p.step==='Nouvelle révision') preserveProof(s,x);
       if(x.layoutBrief && p.step==='En revue') required(false,'Déposez le PDF dans la production du support.');
       if(x.layoutBrief && ['Validé','Remis'].includes(p.step)) {
@@ -1204,7 +1302,7 @@ export function mutate(s, action, p, scope) {
       if (p.step !== 'Nouvelle révision') required(allowed[p.step].includes(x.state), 'Transition indisponible.');
       if (['Validé', 'Remis'].includes(p.step)) required(!x.review && x.products.every(id => s.products.find(y => y.id === id)?.price > 0),
         'Traitez les anomalies et ouvrez une nouvelle révision si nécessaire.');
-      if (p.step === 'En revue') x.review = false;
+      if (p.step === 'En revue') { x.review=false; delete x.obsoleteProducts; }
       x.history.push({
         at: date(),
         revision: x.revision,

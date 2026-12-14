@@ -1,6 +1,7 @@
+import {compositionBlocker} from '../server/edition.mjs?v=20261214.1';
 import {isSupportTypology, supportTypologies, supportTypology} from '../server/support-typologies.mjs?v=20261129.9';
 import {flowLabel,promoProducts} from '../server/promo-flows.mjs?v=20261129.9';
-import {kitDemand,kitOptions} from '../server/kit.mjs?v=20261129.3';
+import {kitDemand,kitOptions} from '../server/kit.mjs?v=20261214.1';
 import {operationCatalogue,sourceCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 import {isBricoDemo, missingBonialUnit, displayVersions, versionLabel, versionOptions} from '../server/brico.mjs?v=20261129.9';
 import {participantsOf} from '../server/targeting.mjs';
@@ -12,7 +13,7 @@ import {
   totals,
   eligible,
   flowAnomalies
-} from '../server/model.mjs?v=20261129.9';
+} from '../server/model.mjs?v=20261214.1';
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;',
   '<': '&lt;',
@@ -243,7 +244,7 @@ function variantPanel(s, support) {
     const amounts = Object.keys(prices).length ? prices : saved.prices;
     const detail = Object.entries(amounts).map(([id, price]) => {
       const product = s.products.find(p => p.id === id);
-      return (product?.name || id) + (product ? ' · page ' + pageFor(support, product) : '') + ' · ' + euros(price) + ' TTC';
+      return (product?.name || id) + (product ? (pageFor(support,product)?' · page '+pageFor(support,product):' · à placer') : '') + ' · ' + euros(price) + ' TTC';
     }).join(', ');
     const key = support.id + '|' + store.id;
     const actions = current ? tag('Validée', 'good') : (saved ? tag('À revoir', 'warn') : '') + (!s.op.closed && Object.keys(prices).length ? btn('variant', 'Valider la variante',
@@ -283,10 +284,12 @@ export function supports(s, q, prodMode = false) {
   const x = s.supports.find(x => x.id === q.get('id'));
   const state = q.get('state') || '';
   const visible = s.supports.filter(y => !state || y.state === state);
+  const selection = y=>y.products.length&&!s.op.closed&&!y.syncConflict ? btn('creative-selection','Exporter pour Creative',y.id,'quiet') : '';
+  const status=y=>compositionBlocker(y)?tag(y.unplaced?.length?'À placer':'À vérifier','warn'):y.review||y.needsNewProof?tag('À revoir','warn'):tag(y.state);
   const listing = prodMode ? card('Supports en production', none('De la composition à la validation du PDF.') +
     '<div class="filters">' + viewFilter('state','État du support',[...new Set(s.supports.map(y=>y.state).filter(Boolean))].sort(),state) + '</div>' +
     (!visible.length ? none('Aucun support pour ces critères.') : '') + (s.kit ? link(route('production',{vue:'kit'}),'Atelier digital') : '') +
-    table(['Support','Révision','État',''], visible.map(y => tr(esc(productionSupportName(s,y)), esc('R' + y.revision), tag(y.state,y.review ? 'warn' : ''), editorLinks(y.id))))) :
+    table(['Support','Révision','État',''], visible.map(y => tr(esc(productionSupportName(s,y)), esc('R' + y.revision), status(y), '<div class="actions">'+editorLinks(y.id)+selection(y)+'</div>')))) :
     preparationSupports(s,q);
   if (!x) return listing;
   const ps = s.products.filter(p => x.products.includes(p.id)),
@@ -299,7 +302,7 @@ export function supports(s, q, prodMode = false) {
       ], x.scope || 'Toutes') + field('note', 'Consignes et quantités attendues', x.note) + '</div>' +
       (s.op.closed?'':submit('Enregistrer le dispositif')) + '</fieldset></form><div class="actions">' +
       '<span>' + x.products.length + ' produit' + (x.products.length === 1 ? ' affecté' : 's affectés') + '</span>' +
-      link(route('supports',{vue:'matrice',typologie:q.get('typologie'),support:x.id}),'Voir les affectations') +
+      link(route('supports',{vue:'matrice',typologie:q.get('typologie'),support:x.id}),'Voir les affectations') + selection(x) +
       link(route('production', {
         id: x.id
       }), 'Voir les révisions') + '</div>') +
@@ -319,7 +322,7 @@ export function supports(s, q, prodMode = false) {
     }), 'Revenir au BAT actuel'));
   }
   const changes = reviewChanges(s, x);
-  return listing + card(productionSupportName(s,x) + ' · BAT R' + x.revision, editorLinks(x.id,pg) + tag(x.state) + (changes.length ? '<details><summary>Modifications depuis la dernière revue (' + changes
+  return listing + card(productionSupportName(s,x) + ' · BAT R' + x.revision, editorLinks(x.id,pg) + status(x) + (changes.length ? '<details><summary>Modifications depuis la dernière revue (' + changes
       .length + ')</summary><ul>' + changes.map(text => '<li>' + esc(text) + '</li>').join('') + '</ul></details>' : '') + (x.review ? ' ' + tag(
       'Nouvelle revue requise', 'warn') : '') + '<p>Décision attendue · ' +
     esc(x.decider) + '</p><div class="filters">' + sel('batpage', 'Page du BAT', Array.from({
@@ -357,7 +360,7 @@ export function flows(s, q, back) {
         id: p.id
       }), 'Corriger dans le PIM'))).join('') + (f.checked ? none('Dernier contrôle · ' + new Date(f.checked).toLocaleString('fr-FR')) : '') +
       '<div class="actions">' + btn('check', 'Contrôler', f.id) + (f.stage === 'Contrôlé' && f.validated ? btn('generate', 'Générer le CSV', f.id) : '') + (f
-        .rows?.length ? btn('download', 'Télécharger le fichier généré', f.id) : '') + (f.stage === 'Généré' ? (isBricoDemo(s) ? btn('test-deposit','Déposer le CSV en recette',f.id,'primary') : btn('deliver', 'Enregistrer la remise', f.id)) :
+        .rows?.length ? btn('download', f.review?'Télécharger l’ancienne remise':'Télécharger le fichier généré', f.id) : '') + (f.stage === 'Généré' ? (isBricoDemo(s) ? btn('test-deposit','Déposer le CSV en recette',f.id,'primary') : btn('deliver', 'Enregistrer la remise', f.id)) :
         '') + '</div>' + (f.review ? none('L’offre a évolué depuis la remise. Relancez le contrôle.') : '') + (f.receipt ? none((isBricoDemo(s)?'Reçu de dépôt en recette · ':'Reçu de remise · ') + f
         .receipt) : '') + (f.rows?.length ? '<details><summary>Aperçu du CSV · '+f.rows.length+' offres</summary>'+
         table(['Référence','Offre','Conditionnement','Prix TTC','Version'],f.rows.slice(0,50).map(r=>tr(esc(r.reference),esc(r.libelle),esc(r.conditionnement),esc(euros(r.prix_ttc)),esc(versionLabel(s,r.version)))))+'</details>' : '') + (f.archive?.length ? '<details><summary>Fichiers précédents (' + f.archive.length + ')</summary>' + f.archive.map((h, i) => row(h

@@ -387,6 +387,47 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
         body: await r.text()
       })
     });
+    if(process.env.MATRIX_ONLY){
+      const p=await c.newPage(),errors=[];
+      p.setDefaultTimeout(6000);
+      p.on('pageerror',err=>errors.push(err.message));
+      const pilot=url+'?op=bd-2704-deco&parcours=production';
+      await p.goto(pilot+'#supports?vue=matrice');
+      const gaia=title=>p.getByRole('checkbox',{name:new RegExp('^LAMPE À POSER GAIA · '+title)});
+      const catalogue=gaia('Catalogue imprimé');
+      async function verifyOthers(){
+        for(const name of ['Bonial','Story','Kit digital Gaia · Carré','Kit digital Gaia · Vertical']) {
+          assert(await gaia(name).isChecked(),name+' doit conserver Gaia');
+        }
+      }
+      async function saveAndReload(){
+        await p.getByRole('button',{name:'Enregistrer les affectations',exact:true}).click();
+        await p.getByText('Affectations enregistrées.',{exact:true}).waitFor();
+        await p.reload();
+        await verifyOthers();
+      }
+      assert(await catalogue.isChecked());
+      await verifyOthers();
+      await catalogue.uncheck();
+      assert.match(await p.locator('#support-matrix-status').innerText(),/1 modification à enregistrer · 1 support$/);
+      await saveAndReload();
+      assert(!await catalogue.isChecked());
+      assert.equal(await catalogue.getAttribute('aria-description'),'Obsolète');
+      await p.setViewportSize({width:390,height:844});
+      await catalogue.check();
+      await saveAndReload();
+      assert(await catalogue.isChecked());
+      assert.equal(await catalogue.getAttribute('aria-description'),'À placer');
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await p.goto(pilot+'#production?id=bd-ecatalogue&atelier=fer&page=2');
+      await p.getByRole('button',{name:'Replacer LAMPE À POSER GAIA sur la page 2'}).waitFor();
+      assert.equal(await p.locator('[data-block="bd-03"]').count(),0);
+      assert.equal(await p.locator('.ed-paper .ed-offer').count(),4);
+      assert(await p.getByRole('button',{name:'Transmettre le brief',exact:true}).isDisabled());
+      assert.deepEqual(errors,[]);
+      console.log('PASS matrice Brico-déco · retrait isolé, Bonial, Story, kit carré et vertical conservés, retour au chutier sans placement.');
+      return;
+    }
     if(process.env.BRICO_ONLY){
       const p=await c.newPage(),rootUrl=url.replace('/operation/','/');
       p.setDefaultTimeout(7000);
