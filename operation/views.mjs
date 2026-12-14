@@ -288,7 +288,9 @@ export function supports(s, q, prodMode = false) {
   const status=y=>compositionBlocker(y)?tag(y.unplaced?.length?'À placer':'À vérifier','warn'):y.review||y.needsNewProof?tag('À revoir','warn'):tag(y.state);
   const listing = prodMode ? card('Supports en production', none('De la composition à la validation du PDF.') +
     '<div class="filters">' + viewFilter('state','État du support',[...new Set(s.supports.map(y=>y.state).filter(Boolean))].sort(),state) + '</div>' +
-    (!visible.length ? none('Aucun support pour ces critères.') : '') + (s.kit ? link(route('production',{vue:'kit'}),'Atelier digital') : '') +
+    (!visible.length ? none('Aucun support pour ces critères.') : '') + '<div class="support-list-actions">'+
+    link(route('supports',{vue:'matrice'}),'Affecter les produits')+
+    (s.kit ? link(route('production',{vue:'kit'}),'Atelier digital') : '')+'</div>' +
     table(['Support','Révision','État',''], visible.map(y => tr(esc(productionSupportName(s,y)), esc('R' + y.revision), status(y), '<div class="actions">'+editorLinks(y.id)+selection(y)+'</div>')))) :
     preparationSupports(s,q);
   if (!x) return listing;

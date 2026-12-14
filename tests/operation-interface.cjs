@@ -392,7 +392,12 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       p.setDefaultTimeout(6000);
       p.on('pageerror',err=>errors.push(err.message));
       const pilot=url+'?op=bd-2704-deco&parcours=production';
-      await p.goto(pilot+'#supports?vue=matrice');
+      await p.goto(pilot+'#production');
+      await p.getByRole('link',{name:'Affecter les produits',exact:true}).click();
+      const first=p.getByLabel('Première colonne',{exact:true});
+      const heading=p.locator('.support-matrix-scroll thead th').nth(1);
+      await first.selectOption('bd-ecatalogue');
+      await heading.filter({hasText:'Catalogue imprimé'}).waitFor();
       const gaia=title=>p.getByRole('checkbox',{name:new RegExp('^LAMPE À POSER GAIA · '+title)});
       const catalogue=gaia('Catalogue imprimé');
       async function verifyOthers(){
@@ -409,6 +414,11 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       assert(await catalogue.isChecked());
       await verifyOthers();
       await catalogue.uncheck();
+      await first.selectOption({label:'Bonial'});
+      await heading.filter({hasText:'Bonial'}).waitFor();
+      assert(!await catalogue.isChecked());
+      await first.selectOption('bd-ecatalogue');
+      await heading.filter({hasText:'Catalogue imprimé'}).waitFor();
       assert.match(await p.locator('#support-matrix-status').innerText(),/1 modification à enregistrer · 1 support$/);
       await saveAndReload();
       assert(!await catalogue.isChecked());
