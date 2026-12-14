@@ -1,5 +1,5 @@
 import {compositionBlocker} from '../server/edition.mjs?v=20261214.1';
-import {isSupportTypology, supportTypologies, supportTypology} from '../server/support-typologies.mjs?v=20261129.9';
+import {isSupportTypology, supportTypologies, supportTypology} from '../server/support-typologies.mjs?v=20261214.3';
 import {flowLabel,promoProducts} from '../server/promo-flows.mjs?v=20261129.9';
 import {kitDemand,kitOptions} from '../server/kit.mjs?v=20261214.1';
 import {operationCatalogue,sourceCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
@@ -271,7 +271,7 @@ function preparationSupports(s, q) {
   const formats = [...new Set(matching.map(support => support.format).filter(Boolean))].sort();
   const format = formats.includes(q.get('format')) ? q.get('format') : '';
   const rows = matching.filter(support => !format || support.format === format).map(support => tr(
-    esc(support.name), tag(supportTypologies[supportTypology(support)]), esc(support.format), esc(support.products.length),
+    esc(productionSupportName(s,support)), tag(supportTypologies[supportTypology(support)]), esc(support.format), esc(support.products.length),
     link(route('supports',{typologie:typology,format,id:support.id}),'Voir le dispositif')
   ));
   const matrix = link(route('supports',{vue:'matrice',typologie:typology}),'Affecter les produits');
@@ -296,7 +296,7 @@ export function supports(s, q, prodMode = false) {
   if (!x) return listing;
   const ps = s.products.filter(p => x.products.includes(p.id)),
     pg = Math.max(1, Math.min(x.pages, Number(q.get('page')) || 1));
-  if (!prodMode) return listing + card(x.name, editorLinks(x.id,pg) + '<form id="support" data-id="' + esc(x.id) + '"><fieldset'+(s.op.closed?' disabled':'')+'><div class="fields">' + (x.participantItemId === 'a1' ?
+  if (!prodMode) return listing + card(productionSupportName(s,x), editorLinks(x.id,pg) + '<form id="support" data-id="' + esc(x.id) + '"><fieldset'+(s.op.closed?' disabled':'')+'><div class="fields">' + (x.participantItemId === 'a1' ?
         '<p>Quantité d’affiches à saisir par point de vente dans Ma participation.</p>' : '') +
       sel('typology','Typologie',Object.entries(supportTypologies),supportTypology(x)) + field('format', 'Format attendu', x.format) +
       sel('scope', 'Version commerciale', [

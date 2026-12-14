@@ -104,13 +104,13 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       assert.equal(await p.locator('#content tbody tr').count(),17);
       const categories=p.getByRole('navigation',{name:'Typologies de supports'});
       assert.deepEqual(await categories.getByRole('link').allTextContents(),[
-        'Tous les supports 17','Distribution 0','PLV magasin 6','Publicité 0','Digital propriétaire 6','Publicité Digitale 5'
+        'Tous les supports 17','Distribution 1','PLV magasin 6','Publicité 0','Digital propriétaire 5','Publicité Digitale 5'
       ]);
       await categories.getByRole('link',{name:'PLV magasin 6',exact:true}).click();
       await categories.locator('[aria-current="page"]').filter({hasText:'PLV magasin'}).waitFor();
       assert.equal(await p.locator('#content tbody tr').count(),6);
       assert(await p.getByRole('row').filter({hasText:'Panneau Akilux'}).isVisible());
-      await categories.getByRole('link',{name:'Digital propriétaire 6',exact:true}).click();
+      await categories.getByRole('link',{name:'Digital propriétaire 5',exact:true}).click();
       await carousel.getByRole('link',{name:'Voir le dispositif',exact:true}).click();
       assert.equal(await p.getByLabel('Format attendu',{exact:true}).inputValue(),'1 080 × 1 080 px · 4 cartes');
       assert.equal(await p.getByLabel('Typologie',{exact:true}).inputValue(),'digital-proprietaire');
@@ -118,7 +118,7 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       await p.getByRole('link',{name:'Voir les affectations',exact:true}).click();
       const matrix = p.getByRole('region',{name:'Matrice produits et supports'});
       await matrix.waitFor();
-      assert.equal(await matrix.getByRole('columnheader').count(),7);
+      assert.equal(await matrix.getByRole('columnheader').count(),6);
       assert.equal(await matrix.getByRole('rowheader').count(),21);
       assert.match(await matrix.getByRole('columnheader').nth(1).innerText(),/Carrousel/);
       if(process.env.STUDIO_SCREEN_DIR) await p.screenshot({path:process.env.STUDIO_SCREEN_DIR+'/affectations.png'});
@@ -399,9 +399,10 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       await first.selectOption('bd-ecatalogue');
       await heading.filter({hasText:'Catalogue imprimé'}).waitFor();
       const gaia=title=>p.getByRole('checkbox',{name:new RegExp('^LAMPE À POSER GAIA · '+title)});
+      assert.match(await heading.innerText(),/Distribution/);
       const catalogue=gaia('Catalogue imprimé');
       async function verifyOthers(){
-        for(const name of ['Bonial','Story','Kit digital Gaia · Carré','Kit digital Gaia · Vertical']) {
+        for(const name of ['BigOne','Bonial','Story','Kit digital Gaia · Carré','Kit digital Gaia · Vertical']) {
           assert(await gaia(name).isChecked(),name+' doit conserver Gaia');
         }
       }
@@ -532,7 +533,7 @@ async function testBricoDemo(p,c,rootUrl,record,env) {
       assert(fits,'L’image entière est centrée dans la galerie de la fiche produit.');
     }
     await sheet.getByRole('tab',{name:'Supports associés'}).click();
-    await sheet.getByRole('link',{name:/E-catalogue Brico-déco.*Page 2/}).click();
+    await sheet.getByRole('link',{name:/Catalogue imprimé Brico-déco.*Page 2/}).click();
     await p.locator('.catalogue-page[href$="#page=2"]').waitFor();
     await p.setViewportSize({width:390,height:844});
     assert(await p.locator('.catalogue-page img').evaluate(el=>el.getBoundingClientRect().width<=390));

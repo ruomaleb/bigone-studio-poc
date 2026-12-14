@@ -100,7 +100,7 @@ async function dispatch(req, env) {
   const url = new URL(req.url),
     path = url.pathname;
   if (path === '/health') return {
-    version: '2026-12-14.2',
+    version: '2026-12-14.3',
     ok: true
   };
   required(req.method === 'POST', 'Méthode indisponible.', 405);

@@ -16,6 +16,9 @@ export function isSupportTypology(value) {
 // Existing dossiers only carried a support name and a production family.
 export function supportTypology(support) {
   if (support.typology===promoTypology || isSupportTypology(support.typology)) return support.typology;
+  // The legacy Brico-déco ID and raw name are also used to locate the source
+  // PDF. Its printed edition and the BigOne e-catalogue feed are independent.
+  if (support.id==='bd-ecatalogue') return 'distribution';
   const name = [support.type, support.name].filter(Boolean).join(' ').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
   if (/\b(iab|display|dooh|rtb|programmatique|sea|paid|sponsor\w*|ads)\b|publicite digitale/.test(name)) return 'publicite-digitale';
   if (/\b(ooh|presse|radio|cinema|television|tv)\b|affichage publicitaire|\b4\s*[x×]\s*3\b/.test(name)) return 'publicite';

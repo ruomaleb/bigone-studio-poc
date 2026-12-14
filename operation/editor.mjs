@@ -1,8 +1,8 @@
 import {sourceCatalogue,productFamily,isDigitalCatalogue,productionSupportName} from '../server/catalogue.mjs?v=20261129.9';
 import {mountProof,proofBytes} from './proof-file.mjs?v=20261129.5';
 import {compose,pdfProofs,photo,visuals,canDerivePosters,posterOffers,compositionBlocker} from '../server/edition.mjs?v=20261214.1';
-import {esc,euros,btn,link,route,priorityNames} from './views.mjs?v=20261214.2';
-import {productionLabels,productionRoute,productionStage,hasApprovedPdf,timeline,versionContext,briefDetails,briefDownload,stageContent,reviewActions} from './production-steps.mjs?v=20261214.2';
+import {esc,euros,btn,link,route,priorityNames} from './views.mjs?v=20261214.3';
+import {productionLabels,productionRoute,productionStage,hasApprovedPdf,timeline,versionContext,briefDetails,briefDownload,stageContent,reviewActions} from './production-steps.mjs?v=20261214.3';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const round=v=>Math.round(v*100)/100;
